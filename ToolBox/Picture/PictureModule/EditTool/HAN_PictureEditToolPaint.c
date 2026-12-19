@@ -10,17 +10,37 @@
 #define HAN_PICTURE_EDIT_TOOL_DEFAULT_ZOOM      PICTURE_EDIT_TOOL_ZOOM_010000
 
 typedef enum {
-    PETPM_NOTUSED = PCTM_MODELBASE,     // 不使用的消息值，自定义消息请在下方添加
-    PETPM_SETPAINTID,                   // 设置需要绘制的图片 ID（WPARAM：从 0 开始的图片 ID，LPARAM：未使用）
-    PETPM_GETPAINTID,                   // 获取当前激活的图片 ID（WPARAM：未使用，LPARAM：未使用，return：从 0 开始的图片 ID）
+    PETPTM_NOTUSED = PCTM_MODELBASE,    // 不使用的消息值，自定义消息请在下方添加
+    PETPTM_REDRAW,                      // 重绘窗口，出于流畅性考虑，绘制图片采用多线程，实际绘图不是用 WM_PAINT 消息而是由线程完成，所以请使用该消息来激活绘图线程
+    PETPTM_SETPAINTID,                  // 设置需要绘制的图片 ID（WPARAM：从 0 开始的图片 ID，LPARAM：未使用）
+    PETPTM_GETPAINTID,                  // 获取当前激活的图片 ID（WPARAM：未使用，LPARAM：未使用，return：从 0 开始的图片 ID）
+    PETPTM_SETALPHA,                    // 设置不透明度（WPARAM：不透明度，0 完全透明，100 完全不透明，LPARAM：未使用，return：未使用）
+    PETPTM_SETGRAYSCALE,                // 设置灰度（WPARAM：TRUE 切换至灰度图，FALSE 切换至原图，LPARAM：未使用，return：未使用）
 } PICTUREEDITTOOLPAINTMESSAGE;
 
-typedef struct tagPICTUREEDITTOOLPAINTPIXEL{
-    PPOINT                          pPicturePos;
-    PPICTUREWINPIXEL                pPixel;
-    HANSIZE                         nPixelSize;
+typedef enum {
+    PETPPM_NOTUSED = PCTM_MODELBASE,    // 不使用的消息值，自定义消息请在下方添加
+    PETPPM_REDRAW,
+} PICTUREEDITTOOLPAPERMESSAGE;
+
+typedef struct tagPICTUREEDITTOOLREDRAWPARAM{
+    /* 绘图信息 */
+    INT                             posVScroll;
+    INT                             posHScroll;
+    UINT                            pageVScroll;
+    UINT                            pageHScroll;
+    HANINT                          nZoomId;
+    RECT                            rcPaint;
+    RECT                            rcPaper;
+    HANPPICTURE                     pPicture;
+    HANDOUBLE                       kAlpha;
+    BOOL                            bGrayscale;
+    /* 像素数据 */
+    PPOINT                          pPicturePos;    // 用于标识屏幕上的像素点对应原图所在的像素位置
+    PPICTUREWINPIXEL                pPixel;         // 用于绘制到屏幕上的图片缓存
+    HANSIZE                         nSize;
     uint8_t                         pBuf[];
-} PICTUREEDITTOOLPAINTPIXEL, * PPICTUREEDITTOOLPAINTPIXEL;
+} PICTUREEDITTOOLREDRAWPARAM, * PPICTUREEDITTOOLREDRAWPARAM;
 
 typedef struct tagPICTUREEDITTOOLPAINTWNDEXTRA {
     HANDLE                          hHeap;
@@ -40,7 +60,9 @@ typedef struct tagPICTUREEDITTOOLPAINTWNDEXTRA {
         HANPPICTUREINFO             pInfo;
         HANPPICTURE                 pPicture;
     } picture;
-    PPICTUREEDITTOOLPAINTPIXEL      pPaintPixel;
+    BOOL                            bPainting;      // 绘图线程在更新时，该标志是 TRUE，此时禁止重新分配内存
+    BOOL                            bPending;       // 等待处理的绘图请求，如果正在绘图中（TRUE == bPainting）且发生了绘图请求，将些标志置位，绘图线程在处理完后再次检查该标志并决定是否重绘
+    PPICTUREEDITTOOLREDRAWPARAM     pRedrawParam;   // WM_PAINT 管理的图像数据，在绘图线程更新完的时候将 pRedrawParam 里的内容复制过来
     struct {
         HFONT                       hHex;
         HFONT                       hSys;
@@ -53,6 +75,12 @@ typedef struct tagPICTUREEDITTOOLPAPERWNDEXTRA {
     HINSTANCE                       hInst;
     HWND                            hSelf;
     PPICTUREEDITTOOLPAINTWNDEXTRA   pPaint;
+    HANDLE                          hPaintThread;
+    HANDLE                          hPaintEvent;    // 绘图事件，外部触发，启动一次绘图线程
+    HANDLE                          hRedrawEvent;   // 调用 RedrawWindow 后的事件，由 WM_PAINT 消息触发告诉线程贴图已完成，可以接收下一个绘图事件
+    RECT                            rcClientSize;
+    BOOL                            bRedraw;        // 由绘图线程置 TRUE。WM_PAINT 消息如果检测到 TRUE，说明绘图线程已准备好图像，可以按照 rcClientSize 大小贴图，并置成 FALSE
+    PPICTUREEDITTOOLREDRAWPARAM     pRedrawParam;   // 绘图线程管理的图像数据，重绘新的图片在这里完成，画完后提供给 WM_PAINT 消息，WM_PAINT 需要将内容复制走
 } PICTUREEDITTOOLPAPERWNDEXTRA, * PPICTUREEDITTOOLPAPERWNDEXTRA;
 
 typedef struct tagPICTUREEDITTOOLPAINTZOOM {
@@ -74,9 +102,8 @@ static LRESULT PaintMouseWheelCallback(PPICTUREEDITTOOLPAINTWNDEXTRA etpInfo, HA
 static void PaintCommandCallback(HWND hPictureEditToolPaint, PPICTUREEDITTOOLPAINTWNDEXTRA etpInfo, WPARAM wParam, LPARAM lParam);
 static void PaintDestroyCallback(PPICTUREEDITTOOLPAINTWNDEXTRA etpInfo);
 static void ExternalZoomCallback(PPICTUREEDITTOOLPAINTWNDEXTRA etpInfo, HANINT nZoom);
-static HANSIZE GetPaintPixelInfoSize(const RECT* pPaintRect);
-static HANSIZE GetPaintPixelDataSize(const RECT* pPaintRect);
-static void UpdatePaintPixelInfo(PPICTUREEDITTOOLPAINTPIXEL pPaintPixel, const RECT* pPaintRect);
+static void PaintRedrawCallback(PPICTUREEDITTOOLPAINTWNDEXTRA etpInfo);
+static void InitRedrawParam(PPICTUREEDITTOOLREDRAWPARAM pRedrawParam);
 static inline void GetPaintClientRect(RECT* pClient, const RECT* pPaint);
 static void MovePaintScroll(PPICTUREEDITTOOLPAINTWNDEXTRA etpInfo, const RECT* pPaintRect);
 static void GetPaintPictureResolution(PPICTURERESOLUTION pResolution, HANPCPICTUREINFO pPictureInfo);
@@ -89,9 +116,13 @@ static HANPPICTURE GetPaintPicture(PPICTUREEDITTOOLPAINTWNDEXTRA etpInfo);
 static void UpdatePicturePaint(PPICTUREEDITTOOLPAINTWNDEXTRA etpInfo); /* 更新要绘制的内容 */
 
 static LRESULT PaperCreateCallback(HWND hPictureEditToolPaper, LPARAM lParam);
-static void PaperPaintCallback(HDC hDC, PPICTUREEDITTOOLPAPERWNDEXTRA paperInfo, const RECT* rcWin);
+static void PaperPaintCallback(HDC hDC, PPICTUREEDITTOOLPAPERWNDEXTRA paperInfo);
 static void PaperMouseMoveCallback(PPICTUREEDITTOOLPAPERWNDEXTRA paperInfo, PPOINT pPos);
 static void PaperDestroyCallback(PPICTUREEDITTOOLPAPERWNDEXTRA paperInfo);
+static void PaperRedrawCallback(PPICTUREEDITTOOLPAPERWNDEXTRA paperInfo);
+
+static DWORD PaperRedrawThread(void* pParam);
+static PPICTUREEDITTOOLREDRAWPARAM AllocPaintPixelInfo(PPICTUREEDITTOOLREDRAWPARAM pRedrawParam, HANDLE hHeap, RECT* pPaintSize);
 static void PaperPaintBackground(PPICTUREEDITTOOLPAPERWNDEXTRA paperInfo, const RECT* pPaper);
 
 static void PaintCallbackZoom001250(PPICTUREEDITTOOLPAPERWNDEXTRA paperInfo, const RECT* pPaperSize, const RECT* pPictureSize);
@@ -108,8 +139,8 @@ static void PaintCallbackZoomOut(PPICTUREEDITTOOLPAPERWNDEXTRA paperInfo, const 
 static void PaintCallbackZoomIn(PPICTUREEDITTOOLPAPERWNDEXTRA paperInfo, const RECT* pPaperSize, const RECT* pPictureSize, LONG nZoom);
 
 static void GetPaintPaperRect(HANPCPICTURE pPicture, const RECT* pPaintSize, RECT* pPaperSize, LONG nZoom);
-static void GetPaintPictureRect(PPICTUREEDITTOOLPAINTWNDEXTRA etpInfo, HANPCPICTURE pPicture, RECT* pPictureSize);
-static inline PICTURERGBA UpdateRGBA(PICTURERGBA rgbaFore, PICTURERGBA rgbaBack, PPICTUREEDITTOOLPAINTWNDEXTRA etpInfo);
+static void GetPaintPictureRect(PPICTUREEDITTOOLREDRAWPARAM pRedrawParam, RECT* pPictureSize);
+static inline PICTURERGBA UpdateRGBA(PICTURERGBA rgbaFore, PICTURERGBA rgbaBack, PPICTUREEDITTOOLREDRAWPARAM pRedrawParam);
 
 static const PICTURERGBA sg_pAlphaColor[2] = {
     [0] = {
@@ -177,10 +208,10 @@ void RegisterHANPictureEditToolPaint(HINSTANCE hInst, HBRUSH hBackground)
 {
     WNDCLASSEX wcex = {
         .cbSize         = sizeof(WNDCLASSEX),
-        .style          = CS_HREDRAW | CS_VREDRAW,
+        .style          = 0,
         .lpfnWndProc    = PictureEditToolPaintWndProc,
         .cbClsExtra     = 0,
-        .cbWndExtra     = sizeof(PPICTUREEDITTOOLPAINTWNDEXTRA),
+        .cbWndExtra     = 0,
         .hInstance      = hInst,
         .hIcon          = LoadIcon(NULL, IDI_APPLICATION),
         .hCursor        = LoadCursor(NULL, IDC_ARROW),
@@ -196,25 +227,40 @@ void RegisterHANPictureEditToolPaint(HINSTANCE hInst, HBRUSH hBackground)
 
 void PictureEditToolPaintSetPaintId(HWND hEditToolPaint, HANSIZE nId)
 {
-    SendMessage(hEditToolPaint, PETPM_SETPAINTID, (WPARAM)nId, (LPARAM)0);
+    SendMessage(hEditToolPaint, PETPTM_SETPAINTID, (WPARAM)nId, (LPARAM)0);
 }
 HANSIZE PictureEditToolPaintGetPaintId(HWND hEditToolPaint)
 {
-    return SendMessage(hEditToolPaint, PETPM_GETPAINTID, (WPARAM)0, (LPARAM)0);
+    return SendMessage(hEditToolPaint, PETPTM_GETPAINTID, (WPARAM)0, (LPARAM)0);
+}
+
+void PictureEditToolPaintRedraw(HWND hEditToolPaint)
+{
+    SendMessage(hEditToolPaint, PETPTM_REDRAW, 0, 0);
+}
+void PictureEditToolPaintSetAlpha(HWND hEditToolPaint, uint32_t nAlpha, BOOL bRedraw)
+{
+    SendMessage(hEditToolPaint, PETPTM_SETALPHA, nAlpha, 0);
+    if (TRUE == bRedraw) { SendMessage(hEditToolPaint, PETPTM_REDRAW, 0, 0); }
+}
+void PictureEditToolPaintSetGrayscale(HWND hEditToolPaint, BOOL bGrayscale, BOOL bRedraw)
+{
+    SendMessage(hEditToolPaint, PETPTM_SETGRAYSCALE, bGrayscale, 0);
+    if (TRUE == bRedraw) { SendMessage(hEditToolPaint, PETPTM_REDRAW, 0, 0); }
 }
 
 static void RegisterHANPictureEditToolPaper(HINSTANCE hInst)
 {
     WNDCLASSEX wcex = {
         .cbSize         = sizeof(WNDCLASSEX),
-        .style          = CS_HREDRAW | CS_VREDRAW,
+        .style          = 0,
         .lpfnWndProc    = PictureEditToolPaperWndProc,
         .cbClsExtra     = 0,
-        .cbWndExtra     = sizeof(PPICTUREEDITTOOLPAPERWNDEXTRA),
+        .cbWndExtra     = 0,
         .hInstance      = hInst,
         .hIcon          = LoadIcon(NULL, IDI_APPLICATION),
         .hCursor        = LoadCursor(NULL, IDC_ARROW),
-        .hbrBackground  = GetStockObject(GRAY_BRUSH),
+        .hbrBackground  = GetStockObject(NULL_BRUSH),
         .lpszMenuName   = NULL,
         .lpszClassName  = HAN_PICTURE_EDIT_TOOL_PAPER_CLASS,
         .hIconSm        = NULL,
@@ -227,7 +273,7 @@ static LRESULT CALLBACK PictureEditToolPaintWndProc(HWND hPictureEditToolPaint, 
     LRESULT lWndProcRet = 0;
 
     // 读取属性
-    PPICTUREEDITTOOLPAINTWNDEXTRA etpInfo = (PPICTUREEDITTOOLPAINTWNDEXTRA)GetWindowLongPtr(hPictureEditToolPaint, 0);
+    PPICTUREEDITTOOLPAINTWNDEXTRA etpInfo = (PPICTUREEDITTOOLPAINTWNDEXTRA)GetWindowLongPtr(hPictureEditToolPaint, GWLP_USERDATA);
 
     switch (message) {
         case WM_CREATE: {
@@ -256,13 +302,21 @@ static LRESULT CALLBACK PictureEditToolPaintWndProc(HWND hPictureEditToolPaint, 
         case PCTM_ZOOM: {
             ExternalZoomCallback(etpInfo, (HANINT)wParam);
         } break;
-
-        case PETPM_SETPAINTID: {
+        case PETPTM_SETPAINTID: {
             etpInfo->picture.nPaintId = (HANSIZE)wParam;
             UpdatePicturePaint(etpInfo);
         } break;
-        case PETPM_GETPAINTID: {
+        case PETPTM_GETPAINTID: {
             lWndProcRet = (LRESULT)(etpInfo->picture.nPaintId);
+        } break;
+        case PETPTM_REDRAW: {
+            PaintRedrawCallback(etpInfo);
+        } break;
+        case PETPTM_SETALPHA: {
+            etpInfo->pRedrawParam->kAlpha = ((HANDOUBLE)wParam) / 100.0;
+        } break;
+        case PETPTM_SETGRAYSCALE: {
+            etpInfo->pRedrawParam->bGrayscale = (BOOL)wParam;
         } break;
 
         default: {
@@ -277,22 +331,25 @@ static LRESULT CALLBACK PictureEditToolPaperWndProc(HWND hPictureEditToolPaper, 
     LRESULT lWndProcRet = 0;
 
     // 读取属性
-    PPICTUREEDITTOOLPAPERWNDEXTRA paperInfo = (PPICTUREEDITTOOLPAPERWNDEXTRA)GetWindowLongPtr(hPictureEditToolPaper, 0);
+    PPICTUREEDITTOOLPAPERWNDEXTRA paperInfo = (PPICTUREEDITTOOLPAPERWNDEXTRA)GetWindowLongPtr(hPictureEditToolPaper, GWLP_USERDATA);
 
     switch (message) {
         case WM_CREATE: {
             lWndProcRet = PaperCreateCallback(hPictureEditToolPaper, lParam);
         } break;
+        case WM_ERASEBKGND: {
+            lWndProcRet = (LRESULT)TRUE;
+        } break;
         case WM_PAINT: {
             PAINTSTRUCT ps;
-            RECT rcPaperSize;
             /* 开始绘图 */
             HDC hDC = BeginPaint(hPictureEditToolPaper, &ps);
             /* 绘制内容 */
-            GetClientRect(hPictureEditToolPaper, &rcPaperSize);
-            PaperPaintCallback(hDC, paperInfo, &rcPaperSize);
+            PaperPaintCallback(hDC, paperInfo);
             /* 结束绘图 */
             EndPaint(hPictureEditToolPaper, &ps);
+            /* 释放绘图线程 */
+            SetEvent(paperInfo->hRedrawEvent);
         } break;
         case WM_MOUSEMOVE: {
             POINT ptPos = {
@@ -306,6 +363,10 @@ static LRESULT CALLBACK PictureEditToolPaperWndProc(HWND hPictureEditToolPaper, 
             lWndProcRet = DefWindowProc(hPictureEditToolPaper, message, wParam, lParam);
         } break;
 
+        case PETPPM_REDRAW: {
+            PaperRedrawCallback(paperInfo);
+        } break;
+
         default: {
             lWndProcRet = DefWindowProc(hPictureEditToolPaper, message, wParam, lParam);
         } break;
@@ -317,14 +378,12 @@ static LRESULT CALLBACK PictureEditToolPaperWndProc(HWND hPictureEditToolPaper, 
 static LRESULT PaintCreateCallback(HWND hPictureEditToolPaint, LPARAM lParam)
 {
     LRESULT lWndProcRet = 0;
-    PPICTUREEDITTOOLPAINTWNDEXTRA etpInfo;
+    PPICTUREEDITTOOLPAINTWNDEXTRA etpInfo = NULL;
     HINSTANCE hInst = ((LPCREATESTRUCT)lParam)->hInstance;
     HANPPICTUREINFO pPictureInfo = ((LPCREATESTRUCT)lParam)->lpCreateParams;
     RECT rcClientSize;
     RECT rcPaperSize;
-    PPICTUREEDITTOOLPAINTPIXEL pPaintPixel;
     PICTURERESOLUTION pxResolution;
-    HANSIZE nPaintPixelInfoSize;
     HANSIZE nPaintPictureSize;
 
     HANINT nWinX;
@@ -338,21 +397,14 @@ static LRESULT PaintCreateCallback(HWND hPictureEditToolPaint, LPARAM lParam)
     {
         GetClientRect(hPictureEditToolPaint, &rcClientSize);
         GetPaintPictureResolution(&pxResolution, pPictureInfo);
-        nPaintPixelInfoSize = GetPaintPixelInfoSize(&rcClientSize);
         nPaintPictureSize = GetPictureMemSize(&pxResolution);
         etpInfo = (PPICTUREEDITTOOLPAINTWNDEXTRA)HANWinHeapAlloc(hHeap, NULL, sizeof(PICTUREEDITTOOLPAINTWNDEXTRA) + nPaintPictureSize);
-        pPaintPixel = (PPICTUREEDITTOOLPAINTPIXEL)HANWinHeapAlloc(hHeap, NULL, nPaintPixelInfoSize);
-        if ((NULL == etpInfo) || (NULL == pPaintPixel))
-        {
-            if (NULL != etpInfo) { HANWinHeapFree(hHeap, 0, etpInfo); }
-            if (NULL != pPaintPixel) { HANWinHeapFree(hHeap, 0, pPaintPixel); }
-            lWndProcRet = -1;
-        }
+        if (NULL == etpInfo) { lWndProcRet = -1; }
     }
-    /* 创建窗口 */
+    /* 初始化以及首次分配绘图缓存 */
     if (-1 != lWndProcRet)
     {
-        SetWindowLongPtr(hPictureEditToolPaint, 0, (LONG_PTR)etpInfo);
+        SetWindowLongPtr(hPictureEditToolPaint, GWLP_USERDATA, (LONG_PTR)etpInfo);
 
         etpInfo->hHeap = hHeap;
         etpInfo->hInst = hInst;
@@ -361,9 +413,21 @@ static LRESULT PaintCreateCallback(HWND hPictureEditToolPaint, LPARAM lParam)
         etpInfo->hConsole = NULL;
         etpInfo->picture.nPaintId = 0;
         etpInfo->picture.pInfo = pPictureInfo;
-        etpInfo->pPaintPixel = pPaintPixel;
         etpInfo->picture.pPicture = (HANPPICTURE)(etpInfo->pBuf);
-        UpdatePaintPixelInfo(pPaintPixel, &rcClientSize);
+        etpInfo->bPainting = FALSE;
+        etpInfo->bPending = FALSE;
+        /* 这里还没创建线程，可以安全分配内存 */
+        etpInfo->pRedrawParam = AllocPaintPixelInfo(NULL, etpInfo->hHeap, &rcClientSize);
+        if (NULL == etpInfo->pRedrawParam)
+        {
+            HANWinHeapFree(hHeap, 0, etpInfo);
+            lWndProcRet = -1;
+        }
+    }
+    /* 创建窗口 */
+    if ((NULL != etpInfo) && (NULL != etpInfo->pRedrawParam))
+    {
+        InitRedrawParam(etpInfo->pRedrawParam);
 
         etpInfo->hFont.hHex = CreateFontIndirect(&g_lfHexFont);
         etpInfo->hFont.hSys = CreateFontIndirect(&g_lfSysFont);
@@ -375,35 +439,35 @@ static LRESULT PaintCreateCallback(HWND hPictureEditToolPaint, LPARAM lParam)
         etpInfo->picture.hPaper = CreateWindow(HAN_PICTURE_EDIT_TOOL_PAPER_CLASS, NULL,
             WS_CHILD | WS_VISIBLE,
             rcPaperSize.left, rcPaperSize.top, GetRectW(&rcPaperSize), GetRectH(&rcPaperSize),
-            hPictureEditToolPaint, (HMENU)WID_PICTURE_EDIT_TOOL_PAPER, hInst, etpInfo
+            hPictureEditToolPaint, (HMENU)WID_PICTURE_EDIT_TOOL_PAINT_PAPER, hInst, etpInfo
         );
         nWinX = rcClientSize.right - HAN_PICTURE_EDIT_TOOL_PAINT_SCROLL_WIDTH;
         nWinY = 0;
         nWinW = HAN_PICTURE_EDIT_TOOL_PAINT_SCROLL_WIDTH;
-        nWinH = GetRectH(&rcClientSize) - PICTURE_EDIT_TOOL_ZOOM_EDIT_HEIGHT + 1;
+        nWinH = GetRectH(&rcClientSize) - HAN_PICTURE_EDIT_TOOL_ZOOM_EDIT_HEIGHT + 1;
         etpInfo->picture.hVScroll = CreateWindow(TEXT("scrollbar"), NULL,
             WS_CHILD | WS_VISIBLE | SBS_VERT,
             nWinX, nWinY, nWinW, nWinH,
-            hPictureEditToolPaint, (HMENU)WID_PICTURE_EDIT_TOOL_VSCROLL, hInst, NULL
+            hPictureEditToolPaint, (HMENU)WID_PICTURE_EDIT_TOOL_PAINT_VSCROLL, hInst, NULL
         );
         nWinX = 0;
         nWinY = rcClientSize.bottom - HAN_PICTURE_EDIT_TOOL_PAINT_SCROLL_WIDTH;
-        nWinW = GetRectW(&rcClientSize) - PICTURE_EDIT_TOOL_ZOOM_EDIT_WIDTH + 1;
+        nWinW = GetRectW(&rcClientSize) - HAN_PICTURE_EDIT_TOOL_ZOOM_EDIT_WIDTH + 1;
         nWinH = HAN_PICTURE_EDIT_TOOL_PAINT_SCROLL_WIDTH;
         etpInfo->picture.hHScroll = CreateWindow(TEXT("scrollbar"), NULL,
             WS_CHILD | WS_VISIBLE | SBS_HORZ,
             nWinX, nWinY, nWinW, nWinH,
-            hPictureEditToolPaint, (HMENU)WID_PICTURE_EDIT_TOOL_HSCROLL, hInst, NULL
+            hPictureEditToolPaint, (HMENU)WID_PICTURE_EDIT_TOOL_PAINT_HSCROLL, hInst, NULL
         );
 
-        nWinX = GetRectW(&rcClientSize) - PICTURE_EDIT_TOOL_ZOOM_EDIT_WIDTH + 1;
-        nWinY = GetRectH(&rcClientSize) - PICTURE_EDIT_TOOL_ZOOM_EDIT_HEIGHT + 1;
-        nWinW = PICTURE_EDIT_TOOL_ZOOM_EDIT_WIDTH;
-        nWinH = PICTURE_EDIT_TOOL_ZOOM_OPTION_HEIGHT * PICTURE_EDIT_TOOL_ZOOM_CNT;
+        nWinX = GetRectW(&rcClientSize) - HAN_PICTURE_EDIT_TOOL_ZOOM_EDIT_WIDTH + 1;
+        nWinY = GetRectH(&rcClientSize) - HAN_PICTURE_EDIT_TOOL_ZOOM_EDIT_HEIGHT + 1;
+        nWinW = HAN_PICTURE_EDIT_TOOL_ZOOM_EDIT_WIDTH;
+        nWinH = HAN_PICTURE_EDIT_TOOL_ZOOM_OPTION_HEIGHT * PICTURE_EDIT_TOOL_ZOOM_CNT;
         etpInfo->zoom.hZoom = CreateWindow(TEXT("combobox"), NULL,
             WS_CHILD | WS_VISIBLE | WS_VSCROLL | CBS_DROPDOWNLIST,
             nWinX, nWinY, nWinW, nWinH,
-            hPictureEditToolPaint, (HMENU)WID_PICTURE_EDIT_TOOL_ZOOM, hInst, NULL
+            hPictureEditToolPaint, (HMENU)WID_PICTURE_EDIT_TOOL_PAINT_ZOOM, hInst, NULL
         );
 
         SendMessage(etpInfo->zoom.hZoom, WM_SETFONT, (WPARAM)(etpInfo->hFont.hSys), (LPARAM)TRUE);
@@ -418,9 +482,7 @@ static LRESULT PaintCreateCallback(HWND hPictureEditToolPaint, LPARAM lParam)
 }
 static void PaintSizeCallback(HWND hPictureEditToolPaint, PPICTUREEDITTOOLPAINTWNDEXTRA etpInfo)
 {
-    PPICTUREEDITTOOLPAINTPIXEL pPaintPixel = etpInfo->pPaintPixel;
     HANPPICTURE pPicture = GetPaintPicture(etpInfo);
-    HANSIZE nPaintPixelSize;
     RECT rcPaintSize;
     RECT rcPaintClientSize;
     RECT rcPaperSize;
@@ -432,35 +494,22 @@ static void PaintSizeCallback(HWND hPictureEditToolPaint, PPICTUREEDITTOOLPAINTW
 
     GetClientRect(hPictureEditToolPaint, &rcPaintSize);
     GetPaintClientRect(&rcPaintClientSize, &rcPaintSize);
-    nPaintPixelSize = GetPaintPixelDataSize(&rcPaintClientSize);
-    if (pPaintPixel->nPixelSize < nPaintPixelSize)
-    {
-        pPaintPixel = (PPICTUREEDITTOOLPAINTPIXEL)HANWinHeapAlloc(etpInfo->hHeap, pPaintPixel, GetPaintPixelInfoSize(&rcPaintClientSize));
-        if (NULL != pPaintPixel)
-        {
-            UpdatePaintPixelInfo(pPaintPixel, &rcPaintClientSize);
-            etpInfo->pPaintPixel = pPaintPixel;
-        }
-    }
 
-    if (NULL != pPaintPixel)
-    {
-        GetPaintPaperRect(pPicture, &rcPaintClientSize, &rcPaperSize, sg_pZoom[ComboBoxGetCursel(etpInfo->zoom.hZoom)].nZoom);
-        nWinX = rcPaperSize.left;
-        nWinY = rcPaperSize.top;
-        nWinW = GetRectW(&rcPaperSize);
-        nWinH = GetRectH(&rcPaperSize);
-        SetWindowPos(etpInfo->picture.hPaper, HWND_BOTTOM, nWinX, nWinY, nWinW, nWinH, 0);
+    GetPaintPaperRect(pPicture, &rcPaintClientSize, &rcPaperSize, sg_pZoom[ComboBoxGetCursel(etpInfo->zoom.hZoom)].nZoom);
+    nWinX = rcPaperSize.left;
+    nWinY = rcPaperSize.top;
+    nWinW = GetRectW(&rcPaperSize);
+    nWinH = GetRectH(&rcPaperSize);
+    SetWindowPos(etpInfo->picture.hPaper, HWND_BOTTOM, nWinX, nWinY, nWinW, nWinH, 0);
 
-        nWinX = GetRectW(&rcPaintSize) - PICTURE_EDIT_TOOL_ZOOM_EDIT_WIDTH + 1;
-        nWinY = GetRectH(&rcPaintSize) - PICTURE_EDIT_TOOL_ZOOM_EDIT_HEIGHT + 1;
-        nWinW = PICTURE_EDIT_TOOL_ZOOM_EDIT_WIDTH;
-        nWinH = PICTURE_EDIT_TOOL_ZOOM_OPTION_HEIGHT * PICTURE_EDIT_TOOL_ZOOM_CNT;
-        SetWindowPos(etpInfo->zoom.hZoom, HWND_TOP, nWinX, nWinY, nWinW, nWinH, 0);
-        
-        MovePaintScroll(etpInfo, &rcPaintSize);
-        UpdatePaintScroll(etpInfo, pPicture, &rcPaintClientSize, sg_pZoom[etpInfo->zoom.nZoomId].nZoom);
-    }
+    nWinX = GetRectW(&rcPaintSize) - HAN_PICTURE_EDIT_TOOL_ZOOM_EDIT_WIDTH + 1;
+    nWinY = GetRectH(&rcPaintSize) - HAN_PICTURE_EDIT_TOOL_ZOOM_EDIT_HEIGHT + 1;
+    nWinW = HAN_PICTURE_EDIT_TOOL_ZOOM_EDIT_WIDTH;
+    nWinH = HAN_PICTURE_EDIT_TOOL_ZOOM_OPTION_HEIGHT * PICTURE_EDIT_TOOL_ZOOM_CNT;
+    SetWindowPos(etpInfo->zoom.hZoom, HWND_TOP, nWinX, nWinY, nWinW, nWinH, 0);
+    
+    MovePaintScroll(etpInfo, &rcPaintSize);
+    UpdatePaintScroll(etpInfo, pPicture, &rcPaintClientSize, sg_pZoom[etpInfo->zoom.nZoomId].nZoom);
 }
 static LRESULT PaintHScrollCallback(PPICTUREEDITTOOLPAINTWNDEXTRA etpInfo, WORD nReq)
 {
@@ -505,7 +554,7 @@ static LRESULT PaintHScrollCallback(PPICTUREEDITTOOLPAINTWNDEXTRA etpInfo, WORD 
         siScroll.fMask = SIF_POS;
         siScroll.nPos = nPos;
         SetScrollInfo(etpInfo->picture.hHScroll, SB_CTL, &siScroll, TRUE);
-        RedrawWindow(etpInfo->picture.hPaper, NULL, NULL, RDW_INVALIDATE | RDW_UPDATENOW | RDW_NOERASE);
+        PictureEditToolPaintRedraw(etpInfo->hSelf);
     }
 
     return lRet;
@@ -553,7 +602,7 @@ static LRESULT PaintVScrollCallback(PPICTUREEDITTOOLPAINTWNDEXTRA etpInfo, WORD 
         siScroll.fMask = SIF_POS;
         siScroll.nPos = nPos;
         SetScrollInfo(etpInfo->picture.hVScroll, SB_CTL, &siScroll, TRUE);
-        RedrawWindow(etpInfo->picture.hPaper, NULL, NULL, RDW_INVALIDATE | RDW_UPDATENOW | RDW_NOERASE);
+        PictureEditToolPaintRedraw(etpInfo->hSelf);
     }
 
     return lRet;
@@ -594,7 +643,7 @@ static void PaintCommandCallback(HWND hPictureEditToolPaint, PPICTUREEDITTOOLPAI
     (void)lParam;
     
     switch (LOWORD(wParam)) {
-        case WID_PICTURE_EDIT_TOOL_ZOOM: {
+        case WID_PICTURE_EDIT_TOOL_PAINT_ZOOM: {
             ZoomCallback(etpInfo, HIWORD(wParam));
         } break;
 
@@ -603,7 +652,7 @@ static void PaintCommandCallback(HWND hPictureEditToolPaint, PPICTUREEDITTOOLPAI
 }
 static void PaintDestroyCallback(PPICTUREEDITTOOLPAINTWNDEXTRA etpInfo)
 {
-    HANWinHeapFree(etpInfo->hHeap, 0, etpInfo->pPaintPixel);
+    HANWinHeapFree(etpInfo->hHeap, 0, etpInfo->pRedrawParam);
     HANWinHeapFree(etpInfo->hHeap, 0, etpInfo);
 }
 static void ExternalZoomCallback(PPICTUREEDITTOOLPAINTWNDEXTRA etpInfo, HANINT nZoom)
@@ -622,25 +671,36 @@ static void ExternalZoomCallback(PPICTUREEDITTOOLPAINTWNDEXTRA etpInfo, HANINT n
         ZoomCallback(etpInfo, CBN_SELCHANGE);
     }
 }
-static HANSIZE GetPaintPixelInfoSize(const RECT* pPaintRect)
+static void PaintRedrawCallback(PPICTUREEDITTOOLPAINTWNDEXTRA etpInfo)
 {
-    LONG nWinW = GetRectW(pPaintRect);
-    LONG nWinH = GetRectH(pPaintRect);
+    SCROLLINFO siScroll = {
+        .cbSize = sizeof(SCROLLINFO),
+        .fMask = SIF_PAGE | SIF_POS,
+    };
 
-    return (sizeof(PICTUREEDITTOOLPAINTPIXEL) + (nWinW * nWinH * (sizeof(POINT) + sizeof(PICTUREWINPIXEL))));
-}
-static HANSIZE GetPaintPixelDataSize(const RECT* pPaintRect)
-{
-    LONG nWinW = GetRectW(pPaintRect);
-    LONG nWinH = GetRectH(pPaintRect);
+    if (FALSE == etpInfo->bPainting)
+    {
+        GetScrollInfo(etpInfo->picture.hVScroll, SB_CTL, &siScroll);
+        etpInfo->pRedrawParam->posVScroll = siScroll.nPos;
+        etpInfo->pRedrawParam->pageVScroll = siScroll.nPage;
+        GetScrollInfo(etpInfo->picture.hHScroll, SB_CTL, &siScroll);
+        etpInfo->pRedrawParam->posHScroll = siScroll.nPos;
+        etpInfo->pRedrawParam->pageHScroll = siScroll.nPage;
+        etpInfo->pRedrawParam->nZoomId = ComboBoxGetCursel(etpInfo->zoom.hZoom);
+        GetClientRect(etpInfo->hSelf, &(etpInfo->pRedrawParam->rcPaint));
+        GetClientRect(etpInfo->picture.hPaper, &(etpInfo->pRedrawParam->rcPaper));
+        etpInfo->pRedrawParam->pPicture = GetPaintPicture(etpInfo);
 
-    return (nWinW * nWinH * sizeof(PICTUREWINPIXEL));
+        etpInfo->bPending = FALSE;
+        etpInfo->bPainting = TRUE;
+        SendMessage(etpInfo->picture.hPaper, PETPPM_REDRAW, 0, 0);
+    }
+    else { etpInfo->bPending = TRUE; }
 }
-static void UpdatePaintPixelInfo(PPICTUREEDITTOOLPAINTPIXEL pPaintPixel, const RECT* pPaintRect)
+static void InitRedrawParam(PPICTUREEDITTOOLREDRAWPARAM pRedrawParam)
 {
-    pPaintPixel->nPixelSize = GetPaintPixelDataSize(pPaintRect);
-    pPaintPixel->pPixel = (PPICTUREWINPIXEL)(pPaintPixel->pBuf);
-    pPaintPixel->pPicturePos = (PPOINT)&(pPaintPixel->pBuf[pPaintPixel->nPixelSize]);
+    pRedrawParam->kAlpha = 1.0;
+    pRedrawParam->bGrayscale = FALSE;
 }
 static inline void GetPaintClientRect(RECT* pClient, const RECT* pPaint)
 {
@@ -659,12 +719,12 @@ static void MovePaintScroll(PPICTUREEDITTOOLPAINTWNDEXTRA etpInfo, const RECT* p
     nX = pPaintRect->right - HAN_PICTURE_EDIT_TOOL_PAINT_SCROLL_WIDTH;
     nY = 0;
     nW = HAN_PICTURE_EDIT_TOOL_PAINT_SCROLL_WIDTH;
-    nH = GetRectH(pPaintRect) - PICTURE_EDIT_TOOL_ZOOM_EDIT_HEIGHT + 1;
+    nH = GetRectH(pPaintRect) - HAN_PICTURE_EDIT_TOOL_ZOOM_EDIT_HEIGHT + 1;
     MoveWindow(etpInfo->picture.hVScroll, nX, nY, nW, nH, FALSE);
     /* 水平 */
     nX = 0;
     nY = pPaintRect->bottom - HAN_PICTURE_EDIT_TOOL_PAINT_SCROLL_WIDTH;
-    nW = GetRectW(pPaintRect) - PICTURE_EDIT_TOOL_ZOOM_EDIT_WIDTH + 1;
+    nW = GetRectW(pPaintRect) - HAN_PICTURE_EDIT_TOOL_ZOOM_EDIT_WIDTH + 1;
     nH = HAN_PICTURE_EDIT_TOOL_PAINT_SCROLL_WIDTH;
     MoveWindow(etpInfo->picture.hHScroll, nX, nY, nW, nH, FALSE);
 }
@@ -732,7 +792,9 @@ static void UpdatePaintScroll(PPICTUREEDITTOOLPAINTWNDEXTRA etpInfo, HANPPICTURE
     siNewScroll.nPos = CalcScrollPos(&siOldScroll, &siNewScroll);
     SetScrollInfo(etpInfo->picture.hHScroll, SB_CTL, &siNewScroll, FALSE);
 
-    RedrawWindow(etpInfo->hSelf, NULL, NULL, RDW_INVALIDATE | RDW_UPDATENOW | RDW_NOERASE);
+    PictureEditToolPaintRedraw(etpInfo->hSelf);
+    RedrawWindow(etpInfo->picture.hHScroll, NULL, NULL, RDW_INVALIDATE | RDW_UPDATENOW | RDW_NOERASE);
+    RedrawWindow(etpInfo->picture.hVScroll, NULL, NULL, RDW_INVALIDATE | RDW_UPDATENOW | RDW_NOERASE);
 }
 static HANINT CalcScrollPos(const SCROLLINFO* pOldScroll, const SCROLLINFO* pNewScroll)
 {
@@ -788,6 +850,7 @@ static LRESULT PaperCreateCallback(HWND hPictureEditToolPaper, LPARAM lParam)
     PPICTUREEDITTOOLPAPERWNDEXTRA paperInfo;
     HINSTANCE hInst = ((LPCREATESTRUCT)lParam)->hInstance;
     PPICTUREEDITTOOLPAINTWNDEXTRA pParent = ((LPCREATESTRUCT)lParam)->lpCreateParams;
+    RECT rcClientSize;
 
     HANDLE hHeap = GetProcessHeap();
     if (NULL == hHeap) { lWndProcRet = -1; }
@@ -799,31 +862,64 @@ static LRESULT PaperCreateCallback(HWND hPictureEditToolPaper, LPARAM lParam)
     /* 创建窗口 */
     if (-1 != lWndProcRet)
     {
-        SetWindowLongPtr(hPictureEditToolPaper, 0, (LONG_PTR)paperInfo);
+        SetWindowLongPtr(hPictureEditToolPaper, GWLP_USERDATA, (LONG_PTR)paperInfo);
+
+        GetClientRect(hPictureEditToolPaper, &rcClientSize);
 
         paperInfo->hHeap = hHeap;
         paperInfo->hInst = hInst;
         paperInfo->hSelf = hPictureEditToolPaper;
         paperInfo->pPaint = pParent;
+        paperInfo->bRedraw = FALSE;
+        /* 这里还没接收过 WM_PAINT 消息，可以安全分配内存 */
+        paperInfo->pRedrawParam = AllocPaintPixelInfo(NULL, paperInfo->hHeap, &rcClientSize);
+        if (NULL == paperInfo->pRedrawParam)
+        {
+            HANWinHeapFree(hHeap, 0, paperInfo);
+            lWndProcRet = -1;
+        }
+    }
+    if (-1 != lWndProcRet)
+    {
+        paperInfo->hPaintThread = CreateThread(NULL, 0, PaperRedrawThread, paperInfo, 0, NULL);
+        /* 由于需要支持多窗口，因此事件不能有名称，否则不同窗口创建同一名称的事件会导致 BUG */
+        paperInfo->hPaintEvent = CreateEvent(NULL, FALSE, FALSE, NULL);
+        paperInfo->hRedrawEvent = CreateEvent(NULL, FALSE, FALSE, NULL);
+        if ((NULL == paperInfo->hPaintThread) || (NULL == paperInfo->hPaintEvent) || (NULL == paperInfo->hRedrawEvent)) { lWndProcRet = -1; }
     }
 
     return lWndProcRet;
 }
-static void PaperPaintCallback(HDC hDC, PPICTUREEDITTOOLPAPERWNDEXTRA paperInfo, const RECT* pPaperSize)
+static void PaperPaintCallback(HDC hDC, PPICTUREEDITTOOLPAPERWNDEXTRA paperInfo)
 {
     BITMAPINFO bmiPaint;
-    PICTUREWINPIXEL* pPixel = paperInfo->pPaint->pPaintPixel->pPixel;
-    HANPPICTURE pPicture = GetPaintPicture(paperInfo->pPaint);
-    LONG nWinW = GetRectW(pPaperSize);
-    LONG nWinH = GetRectH(pPaperSize);
-    RECT rcPictureSize;
-    LONG nZoomId = ComboBoxGetCursel(paperInfo->pPaint->zoom.hZoom);
+    PPICTUREEDITTOOLREDRAWPARAM pRedrawParam = paperInfo->pRedrawParam;
+    LONG nWinW;
+    LONG nWinH;
 
-    GetPaintPictureRect(paperInfo->pPaint, pPicture, &rcPictureSize);
+    if (TRUE == paperInfo->bRedraw)
+    {
+        /* 重新分配画布自己的内存 */
+        pRedrawParam->rcPaper = paperInfo->pPaint->pRedrawParam->rcPaper;
+        pRedrawParam = AllocPaintPixelInfo(pRedrawParam, paperInfo->hHeap, &(pRedrawParam->rcPaper));
 
-    PaperPaintBackground(paperInfo, pPaperSize);
-    sg_pZoom[nZoomId].Callback(paperInfo, pPaperSize, &rcPictureSize);
+        if (NULL != pRedrawParam)
+        {
+            paperInfo->pRedrawParam = pRedrawParam;
+            nWinW = GetRectW(&(pRedrawParam->rcPaper));
+            nWinH = GetRectH(&(pRedrawParam->rcPaper));
+            memcpy(pRedrawParam->pPixel, paperInfo->pPaint->pRedrawParam->pPixel, nWinW * nWinH * sizeof(PICTUREWINPIXEL));
+            memcpy(pRedrawParam->pPicturePos, paperInfo->pPaint->pRedrawParam->pPicturePos, nWinW * nWinH * sizeof(POINT));
 
+            paperInfo->bRedraw = FALSE;
+            paperInfo->pPaint->bPainting = FALSE;
+            if (TRUE == paperInfo->pPaint->bPending) { SendMessage(paperInfo->pPaint->hSelf, PETPTM_REDRAW, 0, 0); }
+        }
+        else { pRedrawParam = paperInfo->pRedrawParam; }
+    }
+    
+    nWinW = GetRectW(&(pRedrawParam->rcPaper));
+    nWinH = GetRectH(&(pRedrawParam->rcPaper));
     ZeroMemory(&bmiPaint, sizeof(bmiPaint));
     bmiPaint.bmiHeader.biSize = sizeof(BITMAPINFO);
     bmiPaint.bmiHeader.biWidth = nWinW;
@@ -831,15 +927,14 @@ static void PaperPaintCallback(HDC hDC, PPICTUREEDITTOOLPAPERWNDEXTRA paperInfo,
     bmiPaint.bmiHeader.biPlanes = 1;
     bmiPaint.bmiHeader.biBitCount = 32;
     bmiPaint.bmiHeader.biCompression = BI_RGB;
-    bmiPaint.bmiHeader.biSizeImage = (DWORD)(paperInfo->pPaint->pPaintPixel->nPixelSize);
-    StretchDIBits(hDC, 0, 0, nWinW, nWinH, 0, 0, nWinW, nWinH, pPixel, (BITMAPINFO*)&bmiPaint.bmiHeader, DIB_RGB_COLORS, SRCCOPY);
-    
+    bmiPaint.bmiHeader.biSizeImage = (DWORD)(pRedrawParam->nSize);
+    StretchDIBits(hDC, 0, 0, nWinW, nWinH, 0, 0, nWinW, nWinH, pRedrawParam->pPixel, (BITMAPINFO*)&bmiPaint.bmiHeader, DIB_RGB_COLORS, SRCCOPY);
     /* 图片窗口和缩放列表窗口有部分重叠，重绘图片会导致缩放窗口被部分绘制，视觉上就是图片遮住了缩放按钮，所以在绘制完图片后需要重绘缩放窗口 */
     RedrawWindow(paperInfo->pPaint->zoom.hZoom, NULL, NULL, RDW_INVALIDATE | RDW_UPDATENOW | RDW_NOERASE);
 }
 static void PaperMouseMoveCallback(PPICTUREEDITTOOLPAPERWNDEXTRA paperInfo, PPOINT pPos)
 {
-    PPOINT pPixelPos = paperInfo->pPaint->pPaintPixel->pPicturePos;
+    PPOINT pPixelPos = paperInfo->pPaint->pRedrawParam->pPicturePos;
     HANPPICTURE pPicture = GetPaintPicture(paperInfo->pPaint);
     PPICTURERGBA* pPictureMap = pPicture->pPictureMap;
     HANCHAR pText[HAN_PICTURE_EDIT_TOOL_TEXT_BUF_SIZE];
@@ -860,11 +955,80 @@ static void PaperMouseMoveCallback(PPICTUREEDITTOOLPAPERWNDEXTRA paperInfo, PPOI
 }
 static void PaperDestroyCallback(PPICTUREEDITTOOLPAPERWNDEXTRA paperInfo)
 {
+    HANWinHeapFree(paperInfo->hHeap, 0, paperInfo->pRedrawParam);
     HANWinHeapFree(paperInfo->hHeap, 0, paperInfo);
+}
+static void PaperRedrawCallback(PPICTUREEDITTOOLPAPERWNDEXTRA paperInfo)
+{
+    GetClientRect(paperInfo->hSelf, &(paperInfo->rcClientSize));
+    SetEvent(paperInfo->hPaintEvent);
+}
+
+static DWORD PaperRedrawThread(void* pParam)
+{
+    DWORD nRet = 0;
+    PPICTUREEDITTOOLPAPERWNDEXTRA paperInfo = (PPICTUREEDITTOOLPAPERWNDEXTRA)pParam;
+    PPICTUREEDITTOOLREDRAWPARAM pRedrawParam = paperInfo->pPaint->pRedrawParam;         // 在 Paint 窗口的绘图参数里生成像素
+    RECT rcPictureSize;
+
+    while (TRUE)
+    {
+        WaitForSingleObject(paperInfo->hPaintEvent, INFINITE);
+
+        pRedrawParam = AllocPaintPixelInfo(pRedrawParam, paperInfo->hHeap, &(pRedrawParam->rcPaint));
+        if (NULL != pRedrawParam)
+        {
+            paperInfo->pPaint->pRedrawParam = pRedrawParam;
+            
+            GetPaintPictureRect(pRedrawParam, &rcPictureSize);
+
+            PaperPaintBackground(paperInfo, &(pRedrawParam->rcPaper));
+            sg_pZoom[pRedrawParam->nZoomId].Callback(paperInfo, &(pRedrawParam->rcPaper), &rcPictureSize);
+
+            paperInfo->bRedraw = TRUE;
+            RedrawWindow(paperInfo->hSelf, NULL, NULL, RDW_INVALIDATE | RDW_NOERASE);   // 重绘窗口
+            WaitForSingleObject(paperInfo->hRedrawEvent, INFINITE);                     // 等待重绘完成
+        }
+        else
+        {
+            /* 啥都不做，回滚指针，万一下次就分配成功了 */
+            pRedrawParam = paperInfo->pPaint->pRedrawParam;
+        }
+    }
+
+    return nRet;
+}
+static PPICTUREEDITTOOLREDRAWPARAM AllocPaintPixelInfo(PPICTUREEDITTOOLREDRAWPARAM pRedrawParam, HANDLE hHeap, RECT* pPaintSize)
+{
+    PPICTUREEDITTOOLREDRAWPARAM pRet;
+    HANSIZE nPaintSize;
+    HANSIZE nPixelSize;
+    HANSIZE nPicturePosSize;
+    HANSIZE nPaintPixelInfoSize;
+    HANSIZE nOffset;
+
+    nPaintSize = GetRectW(pPaintSize) * GetRectH(pPaintSize);
+    nPixelSize = nPaintSize * sizeof(PICTUREWINPIXEL);
+    nPicturePosSize = nPaintSize * sizeof(POINT);
+    nPaintPixelInfoSize = sizeof(PICTUREEDITTOOLREDRAWPARAM) + nPixelSize + nPicturePosSize;
+    if ((NULL == pRedrawParam) || (pRedrawParam->nSize < nPaintPixelInfoSize))
+    {
+        pRet = (PPICTUREEDITTOOLREDRAWPARAM)HANWinHeapAlloc(hHeap, pRedrawParam, nPaintPixelInfoSize);
+        if (NULL != pRet)
+        {
+            nOffset = 0;
+            pRet->pPixel = (PPICTUREWINPIXEL) & (pRet->pBuf[nOffset]); nOffset += nPixelSize;
+            pRet->pPicturePos = (PPOINT) & (pRet->pBuf[nOffset]); nOffset += nPicturePosSize;
+            pRet->nSize = nPaintPixelInfoSize;
+        }
+    }
+    else { pRet = pRedrawParam; }
+
+    return pRet;
 }
 static void PaperPaintBackground(PPICTUREEDITTOOLPAPERWNDEXTRA paperInfo, const RECT* pPaper)
 {
-    PICTUREWINPIXEL* pPixel = paperInfo->pPaint->pPaintPixel->pPixel;
+    PICTUREWINPIXEL* pPixel = paperInfo->pPaint->pRedrawParam->pPixel;
     HANSIZE nAlphaStartIdH;
     HANSIZE nAlphaStartIdV;
     HANSIZE nAlphaStartOffsetIdH;
@@ -874,15 +1038,13 @@ static void PaperPaintBackground(PPICTUREEDITTOOLPAPERWNDEXTRA paperInfo, const 
     HANSIZE nCntH;
     HANSIZE nCntV;
     HANSIZE nOffset;
-    SCROLLINFO siV = { .cbSize = sizeof(SCROLLINFO), .fMask = SIF_POS, };
-    SCROLLINFO siH = { .cbSize = sizeof(SCROLLINFO), .fMask = SIF_POS, };
+    INT posV = paperInfo->pPaint->pRedrawParam->posVScroll;
+    INT posH = paperInfo->pPaint->pRedrawParam->posHScroll;
 
-    GetScrollInfo(paperInfo->pPaint->picture.hVScroll, SB_CTL, &siV);
-    GetScrollInfo(paperInfo->pPaint->picture.hHScroll, SB_CTL, &siH);
-    nAlphaStartIdV = (siV.nPos / PICTURE_EDIT_TOOL_ALPHA_BG_SIZE) % ArrLen(sg_pAlphaColor);
-    nAlphaStartIdH = (siH.nPos / PICTURE_EDIT_TOOL_ALPHA_BG_SIZE) % ArrLen(sg_pAlphaColor);
-    nAlphaStartOffsetIdV = siV.nPos % PICTURE_EDIT_TOOL_ALPHA_BG_SIZE;
-    nAlphaStartOffsetIdH = siH.nPos % PICTURE_EDIT_TOOL_ALPHA_BG_SIZE;
+    nAlphaStartIdV = (posV / HAN_PICTURE_EDIT_TOOL_ALPHA_BG_SIZE) % ArrLen(sg_pAlphaColor);
+    nAlphaStartIdH = (posH / HAN_PICTURE_EDIT_TOOL_ALPHA_BG_SIZE) % ArrLen(sg_pAlphaColor);
+    nAlphaStartOffsetIdV = posV % HAN_PICTURE_EDIT_TOOL_ALPHA_BG_SIZE;
+    nAlphaStartOffsetIdH = posH % HAN_PICTURE_EDIT_TOOL_ALPHA_BG_SIZE;
 
     nOffset = 0;
     nAlphaIdV = nAlphaStartIdV;
@@ -895,7 +1057,7 @@ static void PaperPaintBackground(PPICTUREEDITTOOLPAPERWNDEXTRA paperInfo, const 
         {
             pPixel[nOffset].ptRGBA = sg_pAlphaColor[nAlphaIdH];
             nCntH++;
-            if (PICTURE_EDIT_TOOL_ALPHA_BG_SIZE <= nCntH)
+            if (HAN_PICTURE_EDIT_TOOL_ALPHA_BG_SIZE <= nCntH)
             {
                 nCntH = 0;
                 nAlphaIdH++;
@@ -904,7 +1066,7 @@ static void PaperPaintBackground(PPICTUREEDITTOOLPAPERWNDEXTRA paperInfo, const 
             nOffset++;
         }
         nCntV++;
-        if (PICTURE_EDIT_TOOL_ALPHA_BG_SIZE <= nCntV)
+        if (HAN_PICTURE_EDIT_TOOL_ALPHA_BG_SIZE <= nCntV)
         {
             nCntV = 0;
             nAlphaIdV++;
@@ -953,10 +1115,10 @@ static void PaintCallbackZoom100000(PPICTUREEDITTOOLPAPERWNDEXTRA paperInfo, con
 
 static void PaintCallbackZoomOut(PPICTUREEDITTOOLPAPERWNDEXTRA paperInfo, const RECT* pPaperSize, const RECT* pPictureSize, LONG nZoom)
 {
-    HANPPICTURE pPicture = paperInfo->pPaint->picture.pPicture;
-    PPICTUREEDITTOOLPAINTPIXEL pPaintPixel = paperInfo->pPaint->pPaintPixel;
-    PPOINT pPicturePos = pPaintPixel->pPicturePos;
-    PICTUREWINPIXEL* pPixel = pPaintPixel->pPixel;
+    PPICTUREEDITTOOLREDRAWPARAM pRedrawParam = paperInfo->pPaint->pRedrawParam;
+    HANPPICTURE pPicture = pRedrawParam->pPicture;
+    PPOINT pPicturePos = pRedrawParam->pPicturePos;
+    PICTUREWINPIXEL* pPixel = pRedrawParam->pPixel;
     PPICTURERGBA* pRGBA = pPicture->pPictureMap;
     HANSIZE nOffset = 0;
     HANSIZE nRow;
@@ -970,7 +1132,7 @@ static void PaintCallbackZoomOut(PPICTUREEDITTOOLPAPERWNDEXTRA paperInfo, const 
         {
             pPicturePos[nOffset].x = (LONG)nCol;
             pPicturePos[nOffset].y = (LONG)nRow;
-            pPixel[nOffset].ptRGBA = UpdateRGBA(pRGBA[nRow][nCol], pPixel[nOffset].ptRGBA, paperInfo->pPaint);
+            pPixel[nOffset].ptRGBA = UpdateRGBA(pRGBA[nRow][nCol], pPixel[nOffset].ptRGBA, pRedrawParam);
             nCol += nZoom;
             nOffset++;
         }
@@ -979,10 +1141,10 @@ static void PaintCallbackZoomOut(PPICTUREEDITTOOLPAPERWNDEXTRA paperInfo, const 
 }
 static void PaintCallbackZoomIn(PPICTUREEDITTOOLPAPERWNDEXTRA paperInfo, const RECT* pPaperSize, const RECT* pPictureSize, LONG nZoom)
 {
-    HANPPICTURE pPicture = paperInfo->pPaint->picture.pPicture;
-    PPICTUREEDITTOOLPAINTPIXEL pPaintPixel = paperInfo->pPaint->pPaintPixel;
-    PPOINT pPicturePos = pPaintPixel->pPicturePos;
-    PICTUREWINPIXEL* pPixel = pPaintPixel->pPixel;
+    PPICTUREEDITTOOLREDRAWPARAM pRedrawParam = paperInfo->pPaint->pRedrawParam;
+    HANPPICTURE pPicture = pRedrawParam->pPicture;
+    PPOINT pPicturePos = pRedrawParam->pPicturePos;
+    PICTUREWINPIXEL* pPixel = pRedrawParam->pPixel;
     PPICTURERGBA* pRGBA = pPicture->pPictureMap;
     HANSIZE nOffset = 0;
     HANSIZE nRow;
@@ -991,13 +1153,9 @@ static void PaintCallbackZoomIn(PPICTUREEDITTOOLPAPERWNDEXTRA paperInfo, const R
     LONG nStartY;
     LONG nCntX;
     LONG nCntY;
-    SCROLLINFO siV = { .cbSize = sizeof(SCROLLINFO), .fMask = SIF_POS, };
-    SCROLLINFO siH = { .cbSize = sizeof(SCROLLINFO), .fMask = SIF_POS, };
 
-    GetScrollInfo(paperInfo->pPaint->picture.hVScroll, SB_CTL, &siV);
-    GetScrollInfo(paperInfo->pPaint->picture.hHScroll, SB_CTL, &siH);
-    nStartX = siH.nPos % nZoom;
-    nStartY = siV.nPos % nZoom;
+    nStartX = pRedrawParam->posHScroll % nZoom;
+    nStartY = pRedrawParam->posVScroll % nZoom;
 
     nCntY = nStartY;
     nRow = pPictureSize->top;
@@ -1009,7 +1167,7 @@ static void PaintCallbackZoomIn(PPICTUREEDITTOOLPAPERWNDEXTRA paperInfo, const R
         {
             pPicturePos[nOffset].x = (LONG)nCol;
             pPicturePos[nOffset].y = (LONG)nRow;
-            pPixel[nOffset].ptRGBA = UpdateRGBA(pRGBA[nRow][nCol], pPixel[nOffset].ptRGBA, paperInfo->pPaint);
+            pPixel[nOffset].ptRGBA = UpdateRGBA(pRGBA[nRow][nCol], pPixel[nOffset].ptRGBA, pRedrawParam);
             nCntX++;
             if (nZoom <= nCntX)
             {
@@ -1059,22 +1217,18 @@ static void GetPaintPaperRect(HANPCPICTURE pPicture, const RECT* pPaintSize, REC
     if (pPaintSize->right < pPaperSize->right) { pPaperSize->right = pPaintSize->right; }
     if (pPaintSize->bottom < pPaperSize->bottom) { pPaperSize->bottom = pPaintSize->bottom; }
 }
-static void GetPaintPictureRect(PPICTUREEDITTOOLPAINTWNDEXTRA etpInfo, HANPCPICTURE pPicture, RECT* pPictureSize)
+static void GetPaintPictureRect(PPICTUREEDITTOOLREDRAWPARAM pRedrawParam, RECT* pPictureSize)
 {
     /* 滚动条的范围是缩放后的图片大小，Page是显示的窗口大小 */
+    HANPCPICTURE pPicture = pRedrawParam->pPicture;
     LONG nPictureW = pPicture->pxResolution.pxWidth;
     LONG nPictureH = pPicture->pxResolution.pxHeight;
-    HANINT nZoom = sg_pZoom[etpInfo->zoom.nZoomId].nZoom;
-    SCROLLINFO siV = { .cbSize = sizeof(SCROLLINFO), .fMask = SIF_POS | SIF_PAGE, };
-    SCROLLINFO siH = { .cbSize = sizeof(SCROLLINFO), .fMask = SIF_POS | SIF_PAGE, };
+    HANINT nZoom = sg_pZoom[pRedrawParam->nZoomId].nZoom;
 
-    GetScrollInfo(etpInfo->picture.hVScroll, SB_CTL, &siV);
-    GetScrollInfo(etpInfo->picture.hHScroll, SB_CTL, &siH);
-
-    pPictureSize->left = siH.nPos;
-    pPictureSize->top = siV.nPos;
-    pPictureSize->right = pPictureSize->left + siH.nPage;
-    pPictureSize->bottom = pPictureSize->top + siV.nPage;
+    pPictureSize->left = pRedrawParam->posHScroll;
+    pPictureSize->top = pRedrawParam->posVScroll;
+    pPictureSize->right = pPictureSize->left + pRedrawParam->pageHScroll;
+    pPictureSize->bottom = pPictureSize->top + pRedrawParam->pageVScroll;
 
     pPictureSize->left = GetRestoreSize(pPictureSize->left, nZoom);
     pPictureSize->top = GetRestoreSize(pPictureSize->top, nZoom);
@@ -1086,12 +1240,21 @@ static void GetPaintPictureRect(PPICTUREEDITTOOLPAINTWNDEXTRA etpInfo, HANPCPICT
     if (nPictureW < pPictureSize->right) { pPictureSize->right = nPictureW; }
     if (nPictureH < pPictureSize->bottom) { pPictureSize->bottom = nPictureH; }
 }
-static inline PICTURERGBA UpdateRGBA(PICTURERGBA rgbaFore, PICTURERGBA rgbaBack, PPICTUREEDITTOOLPAINTWNDEXTRA etpInfo)
+static inline PICTURERGBA UpdateRGBA(PICTURERGBA rgbaFore, PICTURERGBA rgbaBack, PPICTUREEDITTOOLREDRAWPARAM pRedrawParam)
 {
-    (void)etpInfo;
-    PICTURERGBA rgbaRet;
+    PICTURERGBA rgbaRet = rgbaFore;
+    uint8_t nLuma;
 
-    rgbaRet = BlendRGBA(rgbaFore, rgbaBack);
+    if (pRedrawParam->kAlpha < 1.0) { rgbaRet.a = (uint8_t)(rgbaRet.a * pRedrawParam->kAlpha); }
+    if (TRUE == pRedrawParam->bGrayscale)
+    {
+        nLuma = (uint8_t)(0.299 * rgbaRet.r + 0.587 * rgbaRet.g + 0.114 * rgbaRet.b);
+        rgbaRet.r = nLuma;
+        rgbaRet.g = nLuma;
+        rgbaRet.b = nLuma;
+    }
+
+    rgbaRet = BlendRGBA(rgbaRet, rgbaBack);
 
     return rgbaRet;
 }

@@ -559,7 +559,7 @@ void RegisterHANPictureJpeg(HINSTANCE hInst)
         .style          = CS_HREDRAW | CS_VREDRAW,
         .lpfnWndProc    = PictureJpegWndProc,
         .cbClsExtra     = 0,
-        .cbWndExtra     = sizeof(PPICTUREJPEGWNDEXTRA),
+        .cbWndExtra     = 0,
         .hInstance      = hInst,
         .hIcon          = LoadIcon(NULL, IDI_APPLICATION),
         .hCursor        = LoadCursor(NULL, IDC_ARROW),
@@ -621,7 +621,7 @@ static LRESULT CALLBACK PictureJpegWndProc(HWND hPictureJpeg, UINT message, WPAR
     LRESULT lWndProcRet = 0;
 
     // 读取属性
-    PPICTUREJPEGWNDEXTRA jpegInfo = (PPICTUREJPEGWNDEXTRA)GetWindowLongPtr(hPictureJpeg, 0);
+    PPICTUREJPEGWNDEXTRA jpegInfo = (PPICTUREJPEGWNDEXTRA)GetWindowLongPtr(hPictureJpeg, GWLP_USERDATA);
 
     switch (message) {
         case WM_CREATE: {
@@ -687,7 +687,7 @@ static LRESULT CreateCallback(HWND hPictureJpeg, LPARAM lParam)
     /* 创建窗口 */
     if (-1 != lWndProcRet)
     {
-        SetWindowLongPtr(hPictureJpeg, 0, (LONG_PTR)jpegInfo);
+        SetWindowLongPtr(hPictureJpeg, GWLP_USERDATA, (LONG_PTR)jpegInfo);
 
         *jpegInfo = sg_jpegDefaultInfo;
 
@@ -756,7 +756,7 @@ static LRESULT CreateCallback(HWND hPictureJpeg, LPARAM lParam)
         if (NULL != jpegTempInfo)
         {
             jpegInfo = jpegTempInfo;
-            SetWindowLongPtr(hPictureJpeg, 0, (LONG_PTR)jpegInfo);
+            SetWindowLongPtr(hPictureJpeg, GWLP_USERDATA, (LONG_PTR)jpegInfo);
         }
         else { lWndProcRet = -1; }
     }
@@ -806,7 +806,7 @@ static void SizeCallback(HWND hPictureJpeg, PPICTUREJPEGWNDEXTRA jpegInfo)
     nWinW = GetRectW(&rcClientSize) - (PICTURE_WINDOW_DY * 2);
     nWinH = GetRectH(&rcClientSize) - GetRectH(&rcPictureInfo) - nWinY - PICTURE_WINDOW_DY;
 
-    MoveWindow(jpegInfo->hEditTool, nWinX, nWinY, nWinW, nWinH, TRUE);
+    MoveWindow(jpegInfo->hEditTool, nWinX, nWinY, nWinW, nWinH, FALSE);
 }
 static HBRUSH StaticColorCallback(PPICTUREJPEGWNDEXTRA jpegInfo, HWND hStatic)
 {

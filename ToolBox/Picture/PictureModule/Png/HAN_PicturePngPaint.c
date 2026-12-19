@@ -40,7 +40,7 @@ void RegisterHANPicturePngPaint(HINSTANCE hInst)
         .style          = CS_HREDRAW | CS_VREDRAW,
         .lpfnWndProc    = PicturePngPaintWndProc,
         .cbClsExtra     = 0,
-        .cbWndExtra     = sizeof(PPICTUREPNGPAINTEXTRA),
+        .cbWndExtra     = 0,
         .hInstance      = hInst,
         .hIcon          = LoadIcon(NULL, IDI_APPLICATION),
         .hCursor        = LoadCursor(NULL, IDC_ARROW),
@@ -57,7 +57,7 @@ static LRESULT CALLBACK PicturePngPaintWndProc(HWND hPicturePngPaint, UINT messa
     LRESULT lWndProcRet = 0;
 
     // ¶ÁÈ¡ÊôÐÔ
-    PPICTUREPNGPAINTEXTRA pngPaintInfo = (PPICTUREPNGPAINTEXTRA)GetWindowLongPtr(hPicturePngPaint, 0);
+    PPICTUREPNGPAINTEXTRA pngPaintInfo = (PPICTUREPNGPAINTEXTRA)GetWindowLongPtr(hPicturePngPaint, GWLP_USERDATA);
 
     switch (message) {
         case WM_CREATE: {
@@ -114,7 +114,7 @@ static LRESULT CreateCallback(HWND hPicturePngPaint, LPARAM lParam)
 
     if (-1 != lWndProcRet)
     {
-        SetWindowLongPtr(hPicturePngPaint, 0, (LONG_PTR)pngPaintInfo);
+        SetWindowLongPtr(hPicturePngPaint, GWLP_USERDATA, (LONG_PTR)pngPaintInfo);
 
         pngPaintInfo->hHeap = hHeap;
         pngPaintInfo->hInst = hInst;

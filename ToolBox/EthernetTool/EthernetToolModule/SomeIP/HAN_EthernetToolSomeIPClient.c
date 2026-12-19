@@ -27,6 +27,7 @@ typedef struct tagETHERNETTOOLSOMEIPCLIENTEXTRA {
 static LRESULT CALLBACK EthernetToolSomeIPClientWndProc(HWND hEthernetToolSomeIPClient, UINT message, WPARAM wParam, LPARAM lParam);
 
 static LRESULT CreateCallback(HWND hEthernetToolSomeIPClient, LPARAM lParam);
+static void DestroyCallback(PETHERNETTOOLSOMEIPCLIENTEXTRA sicInfo);
 
 void RegisterHANEthernetToolSomeIPClient(HINSTANCE hInst)
 {
@@ -35,7 +36,7 @@ void RegisterHANEthernetToolSomeIPClient(HINSTANCE hInst)
         .style          = CS_HREDRAW | CS_VREDRAW,
         .lpfnWndProc    = EthernetToolSomeIPClientWndProc,
         .cbClsExtra     = 0,
-        .cbWndExtra     = sizeof(PETHERNETTOOLSOMEIPCLIENTEXTRA),
+        .cbWndExtra     = 0,
         .hInstance      = hInst,
         .hIcon          = LoadIcon(NULL, IDI_APPLICATION),
         .hCursor        = LoadCursor(NULL, IDC_ARROW),
@@ -63,7 +64,7 @@ static LRESULT CALLBACK EthernetToolSomeIPClientWndProc(HWND hEthernetToolSomeIP
     LRESULT lWndProcRet = 0;
 
     // ¶ÁÈ¡ÊôÐÔ
-    // PETHERNETTOOLSOMEIPEXTRA siInfo = (PETHERNETTOOLSOMEIPEXTRA)GetWindowLongPtr(hEthernetToolSomeIP, 0);
+    PETHERNETTOOLSOMEIPCLIENTEXTRA sicInfo = (PETHERNETTOOLSOMEIPCLIENTEXTRA)GetWindowLongPtr(hEthernetToolSomeIPClient, GWLP_USERDATA);
 
     switch (message) {
         case WM_CREATE: {
@@ -71,6 +72,10 @@ static LRESULT CALLBACK EthernetToolSomeIPClientWndProc(HWND hEthernetToolSomeIP
         } break;
         case WM_CTLCOLORSTATIC: {
             lWndProcRet = (INT_PTR)GetStockObject(WHITE_BRUSH);
+        } break;
+        case WM_DESTROY: {
+            DestroyCallback(sicInfo);
+            lWndProcRet = DefWindowProc(hEthernetToolSomeIPClient, message, wParam, lParam);
         } break;
 
         default: {
@@ -102,7 +107,7 @@ static LRESULT CreateCallback(HWND hEthernetToolSomeIPClient, LPARAM lParam)
         int nWinY = ETHERNETTOOL_WINDOW_DY;
         int nWinH;
 
-        SetWindowLongPtr(hEthernetToolSomeIPClient, 0, (LONG_PTR)sicInfo);
+        SetWindowLongPtr(hEthernetToolSomeIPClient, GWLP_USERDATA, (LONG_PTR)sicInfo);
 
         GetClientRect(hEthernetToolSomeIPClient, &rcClientSize);
 
@@ -167,4 +172,8 @@ static LRESULT CreateCallback(HWND hEthernetToolSomeIPClient, LPARAM lParam)
     }
 
     return lWndProcRet;
+}
+static void DestroyCallback(PETHERNETTOOLSOMEIPCLIENTEXTRA sicInfo)
+{
+    HANWinHeapFree(sicInfo->hHeap, 0, sicInfo);
 }

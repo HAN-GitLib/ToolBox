@@ -17,6 +17,10 @@ void RegisterHANPictureEditToolPaint(HINSTANCE hInst, HBRUSH hBackground);
 void PictureEditToolPaintSetPaintId(HWND hEditToolPaint, HANSIZE nId);
 HANSIZE PictureEditToolPaintGetPaintId(HWND hEditToolPaint);
 
+void PictureEditToolPaintRedraw(HWND hEditToolPaint);
+void PictureEditToolPaintSetAlpha(HWND hEditToolPaint, uint32_t nAlpha, BOOL bRedraw);
+void PictureEditToolPaintSetGrayscale(HWND hEditToolPaint, BOOL bGrayscale, BOOL bRedraw);
+
 #ifdef __cplusplus
 }
 #endif

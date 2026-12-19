@@ -129,7 +129,7 @@ void RegisterHANComToolConsole(HINSTANCE hInst)
         .style          = CS_HREDRAW | CS_VREDRAW,
         .lpfnWndProc    = ComToolConsoleWndProc,
         .cbClsExtra     = 0,
-        .cbWndExtra     = sizeof(PCOMTOOLEXTRA),
+        .cbWndExtra     = 0,
         .hInstance      = hInst,
         .hIcon          = LoadIcon(NULL, IDI_APPLICATION),
         .hCursor        = LoadCursor(NULL, IDC_ARROW),
@@ -166,7 +166,7 @@ void ReadComToolConsoleIniFile(HANPCSTR pIniPath, void* pParam)
 
 void WriteComToolConsoleIniFile(HANPCSTR pIniPath, HWND hComTool)
 {
-    PCOMTOOLEXTRA ctInfo = (PCOMTOOLEXTRA)GetWindowLongPtr(hComTool, 0);
+    PCOMTOOLEXTRA ctInfo = (PCOMTOOLEXTRA)GetWindowLongPtr(hComTool, GWLP_USERDATA);
     HANCHAR pBvCfg[INI_COM_TOOL_CFG_CNT][INI_COM_TOOL_VALUE_SIZE];
     INICOMTOOLCFGID iLoop;
 
@@ -197,7 +197,7 @@ static LRESULT CALLBACK ComToolConsoleWndProc(HWND hComToolConsole, UINT message
     LRESULT lWndProcRet = 0;
 
     // ∂¡»° Ù–‘
-    PCOMTOOLEXTRA ctInfo = (PCOMTOOLEXTRA)GetWindowLongPtr(hComToolConsole, 0);
+    PCOMTOOLEXTRA ctInfo = (PCOMTOOLEXTRA)GetWindowLongPtr(hComToolConsole, GWLP_USERDATA);
 
     switch (message) {
         case WM_CREATE: {
@@ -272,7 +272,7 @@ static LRESULT CreateCallback(HWND hComToolConsole, LPARAM lParam)
     int nWinX = COMTOOL_WINDOW_DX;
     int nWinY = COMTOOL_WINDOW_DY;
 
-    SetWindowLongPtr(hComToolConsole, 0, (LONG_PTR)ctInfo);
+    SetWindowLongPtr(hComToolConsole, GWLP_USERDATA, (LONG_PTR)ctInfo);
 
     GetClientRect(hComToolConsole, &rcClientSize);
 

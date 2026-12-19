@@ -213,7 +213,7 @@ void RegisterHANComToolGraphicMain(HINSTANCE hInst)
         .style          = CS_HREDRAW | CS_VREDRAW,
         .lpfnWndProc    = ComToolGraphicMainWndProc,
         .cbClsExtra     = 0,
-        .cbWndExtra     = sizeof(PCOMTOOLEXTRA),
+        .cbWndExtra     = 0,
         .hInstance      = hInst,
         .hIcon          = LoadIcon(NULL, IDI_APPLICATION),
         .hCursor        = LoadCursor(NULL, IDC_ARROW),
@@ -235,7 +235,7 @@ static LRESULT CALLBACK ComToolGraphicMainWndProc(HWND hComToolGraphicMain, UINT
     LRESULT lWndProcRet = 0;
 
     // ¶ÁÈ¡ÊôĞÔ
-    PCOMTOOLGRAPHICMAINWND gmInfo = (PCOMTOOLGRAPHICMAINWND)GetWindowLongPtr(hComToolGraphicMain, 0);
+    PCOMTOOLGRAPHICMAINWND gmInfo = (PCOMTOOLGRAPHICMAINWND)GetWindowLongPtr(hComToolGraphicMain, GWLP_USERDATA);
 
     switch (message) {
         case WM_CREATE: {
@@ -338,7 +338,7 @@ static LRESULT CreateCallback(HWND hComToolGraphicMain, LPARAM lParam)
         int nWinX = COMTOOL_WINDOW_DX;
         int nWinY = COMTOOL_WINDOW_DY;
 
-        SetWindowLongPtr(hComToolGraphicMain, 0, (LONG_PTR)gmInfo);
+        SetWindowLongPtr(hComToolGraphicMain, GWLP_USERDATA, (LONG_PTR)gmInfo);
 
         *gmInfo = sg_ctgDefaultGraphic;
         gmInfo->hHeap = hHeap;

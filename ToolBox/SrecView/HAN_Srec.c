@@ -114,7 +114,7 @@ void RegisterHANSrecView(HINSTANCE hInst)
         .style          = CS_HREDRAW | CS_VREDRAW,
         .lpfnWndProc    = SrecViewWndProc,
         .cbClsExtra     = 0,
-        .cbWndExtra     = sizeof(PSRECVIEWWNDEXTRA),
+        .cbWndExtra     = 0,
         .hInstance      = hInst,
         .hIcon          = LoadIcon(NULL, IDI_APPLICATION),
         .hCursor        = LoadCursor(NULL, IDC_ARROW),
@@ -143,7 +143,7 @@ void ReadSrecViewIniFile(HANPCSTR pIniPath, void* pParam)
 
 void WriteSrecViewIniFile(HANPCSTR pIniPath, HWND hSrecView)
 {
-    PSRECVIEWWNDEXTRA hvInfo = (PSRECVIEWWNDEXTRA)GetWindowLongPtr(hSrecView, 0);
+    PSRECVIEWWNDEXTRA hvInfo = (PSRECVIEWWNDEXTRA)GetWindowLongPtr(hSrecView, GWLP_USERDATA);
     HANCHAR pBvCfg[INI_SREC_VIEW_CFG_CNT][INI_SREC_VIEW_VALUE_SIZE];
     INISRECVIEWCFGID iLoop;
     
@@ -412,7 +412,7 @@ static LRESULT CALLBACK SrecViewWndProc(HWND hSrecView, UINT message, WPARAM wPa
     LRESULT lWndProcRet = 0;
 
     // ¶ÁÈ¡ÊôÐÔ
-    PSRECVIEWWNDEXTRA svInfo = (PSRECVIEWWNDEXTRA)GetWindowLongPtr(hSrecView, 0);
+    PSRECVIEWWNDEXTRA svInfo = (PSRECVIEWWNDEXTRA)GetWindowLongPtr(hSrecView, GWLP_USERDATA);
 
     switch (message) {
         case WM_CREATE: {
@@ -514,7 +514,7 @@ static LRESULT CreateCallback(HWND hWnd, LPARAM lParam)
         HANINT nWinX;
         HANINT nWinY;
 
-        SetWindowLongPtr(hWnd, 0, (LONG_PTR)svInfo);
+        SetWindowLongPtr(hWnd, GWLP_USERDATA, (LONG_PTR)svInfo);
         svInfo->hHeap = hHeap;
 
         GetClientRect(hWnd, &rcClientSize);

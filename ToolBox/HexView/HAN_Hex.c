@@ -121,7 +121,7 @@ void RegisterHANHexView(HINSTANCE hInst)
         .style          = CS_HREDRAW | CS_VREDRAW,
         .lpfnWndProc    = HexViewWndProc,
         .cbClsExtra     = 0,
-        .cbWndExtra     = sizeof(PHEXVIEWWNDEXTRA),
+        .cbWndExtra     = 0,
         .hInstance      = hInst,
         .hIcon          = LoadIcon(NULL, IDI_APPLICATION),
         .hCursor        = LoadCursor(NULL, IDC_ARROW),
@@ -150,7 +150,7 @@ void ReadHexViewIniFile(HANPCSTR pIniPath, void* pParam)
 
 void WriteHexViewIniFile(HANPCSTR pIniPath, HWND hHexView)
 {
-    PHEXVIEWWNDEXTRA hvInfo = (PHEXVIEWWNDEXTRA)GetWindowLongPtr(hHexView, 0);
+    PHEXVIEWWNDEXTRA hvInfo = (PHEXVIEWWNDEXTRA)GetWindowLongPtr(hHexView, GWLP_USERDATA);
     HANCHAR pBvCfg[INI_HEX_VIEW_CFG_CNT][INI_HEX_VIEW_VALUE_SIZE];
     INIHEXVIEWCFGID iLoop;
     
@@ -417,7 +417,7 @@ static LRESULT CALLBACK HexViewWndProc(HWND hHexView, UINT message, WPARAM wPara
     LRESULT lWndProcRet = 0;
 
     // ¶ÁÈ¡ÊôÐÔ
-    PHEXVIEWWNDEXTRA hvInfo = (PHEXVIEWWNDEXTRA)GetWindowLongPtr(hHexView, 0);
+    PHEXVIEWWNDEXTRA hvInfo = (PHEXVIEWWNDEXTRA)GetWindowLongPtr(hHexView, GWLP_USERDATA);
 
     switch (message) {
         case WM_CREATE: {
@@ -505,7 +505,7 @@ static LRESULT CreateCallback(HWND hWnd, LPARAM lParam)
         HANINT nWinX;
         HANINT nWinY;
 
-        SetWindowLongPtr(hWnd, 0, (LONG_PTR)hvInfo);
+        SetWindowLongPtr(hWnd, GWLP_USERDATA, (LONG_PTR)hvInfo);
         hvInfo->hHeap = hHeap;
 
         GetClientRect(hWnd, &rcClientSize);

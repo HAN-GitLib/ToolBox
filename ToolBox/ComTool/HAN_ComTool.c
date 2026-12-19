@@ -20,7 +20,7 @@ void RegisterHANComTool(HINSTANCE hInst)
         .style          = CS_HREDRAW | CS_VREDRAW,
         .lpfnWndProc    = ComToolWndProc,
         .cbClsExtra     = 0,
-        .cbWndExtra     = sizeof(PCOMTOOLEXTRA),
+        .cbWndExtra     = 0,
         .hInstance      = hInst,
         .hIcon          = LoadIcon(NULL, IDI_APPLICATION),
         .hCursor        = LoadCursor(NULL, IDC_ARROW),
@@ -47,7 +47,7 @@ static LRESULT CALLBACK ComToolWndProc(HWND hComTool, UINT message, WPARAM wPara
     LRESULT lWndProcRet = 0;
 
     // ¶ÁÈ¡ÊôĞÔ
-    PCOMTOOLEXTRA ctInfo = (PCOMTOOLEXTRA)GetWindowLongPtr(hComTool, 0);
+    PCOMTOOLEXTRA ctInfo = (PCOMTOOLEXTRA)GetWindowLongPtr(hComTool, GWLP_USERDATA);
 
     switch (message) {
         case WM_CREATE: {
@@ -93,7 +93,7 @@ static LRESULT CreateCallback(HWND hComTool, LPARAM lParam)
         int nWinX = COMTOOL_WINDOW_DX;
         int nWinY = COMTOOL_WINDOW_DY;
 
-        SetWindowLongPtr(hComTool, 0, (LONG_PTR)ctInfo);
+        SetWindowLongPtr(hComTool, GWLP_USERDATA, (LONG_PTR)ctInfo);
 
         *ctInfo = g_ftDefaultCfg;
         ctInfo->hHeap = hHeap;

@@ -16,6 +16,7 @@ typedef struct tagETHERNETTOOLSOMEIPSERVEREXTRA {
 static LRESULT CALLBACK EthernetToolSomeIPServerWndProc(HWND hEthernetToolSomeIPServer, UINT message, WPARAM wParam, LPARAM lParam);
 
 static LRESULT CreateCallback(HWND hEthernetToolSomeIPServer, LPARAM lParam);
+static void DestroyCallback(PETHERNETTOOLSOMEIPSERVEREXTRA sisInfo);
 
 void RegisterHANEthernetToolSomeIPServer(HINSTANCE hInst)
 {
@@ -24,7 +25,7 @@ void RegisterHANEthernetToolSomeIPServer(HINSTANCE hInst)
         .style          = CS_HREDRAW | CS_VREDRAW,
         .lpfnWndProc    = EthernetToolSomeIPServerWndProc,
         .cbClsExtra     = 0,
-        .cbWndExtra     = sizeof(PETHERNETTOOLSOMEIPSERVEREXTRA),
+        .cbWndExtra     = 0,
         .hInstance      = hInst,
         .hIcon          = LoadIcon(NULL, IDI_APPLICATION),
         .hCursor        = LoadCursor(NULL, IDC_ARROW),
@@ -52,7 +53,7 @@ static LRESULT CALLBACK EthernetToolSomeIPServerWndProc(HWND hEthernetToolSomeIP
     LRESULT lWndProcRet = 0;
 
     // ¶ÁÈ¡ÊôÐÔ
-    // PETHERNETTOOLSOMEIPEXTRA siInfo = (PETHERNETTOOLSOMEIPEXTRA)GetWindowLongPtr(hEthernetToolSomeIP, 0);
+    PETHERNETTOOLSOMEIPSERVEREXTRA sisInfo = (PETHERNETTOOLSOMEIPSERVEREXTRA)GetWindowLongPtr(hEthernetToolSomeIPServer, GWLP_USERDATA);
 
     switch (message) {
         case WM_CREATE: {
@@ -60,6 +61,10 @@ static LRESULT CALLBACK EthernetToolSomeIPServerWndProc(HWND hEthernetToolSomeIP
         } break;
         case WM_CTLCOLORSTATIC: {
             lWndProcRet = (INT_PTR)GetStockObject(WHITE_BRUSH);
+        } break;
+        case WM_DESTROY: {
+            DestroyCallback(sisInfo);
+            lWndProcRet = DefWindowProc(hEthernetToolSomeIPServer, message, wParam, lParam);
         } break;
 
         default: {
@@ -75,7 +80,6 @@ static LRESULT CreateCallback(HWND hEthernetToolSomeIPServer, LPARAM lParam)
     LRESULT lWndProcRet = 0;
     PETHERNETTOOLSOMEIPSERVEREXTRA sisInfo;
     HINSTANCE hInst = ((LPCREATESTRUCT)lParam)->hInstance;
-    // RECT rcClientSize;
 
     HANDLE hHeap = GetProcessHeap();
     if (NULL == hHeap) { lWndProcRet = -1; }
@@ -90,9 +94,7 @@ static LRESULT CreateCallback(HWND hEthernetToolSomeIPServer, LPARAM lParam)
         int nWinX = ETHERNETTOOL_WINDOW_DX;
         int nWinY = ETHERNETTOOL_WINDOW_DY;
 
-        SetWindowLongPtr(hEthernetToolSomeIPServer, 0, (LONG_PTR)sisInfo);
-
-        // GetClientRect(hEthernetToolSomeIP, &rcClientSize);
+        SetWindowLongPtr(hEthernetToolSomeIPServer, GWLP_USERDATA, (LONG_PTR)sisInfo);
 
         sisInfo->hFont.hHex = CreateFontIndirect(&g_lfHexFont);
         sisInfo->hFont.hSys = CreateFontIndirect(&g_lfSysFont);
@@ -104,4 +106,8 @@ static LRESULT CreateCallback(HWND hEthernetToolSomeIPServer, LPARAM lParam)
     }
 
     return lWndProcRet;
+}
+static void DestroyCallback(PETHERNETTOOLSOMEIPSERVEREXTRA sisInfo)
+{
+    HANWinHeapFree(sisInfo->hHeap, 0, sisInfo);
 }

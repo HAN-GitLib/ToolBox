@@ -157,7 +157,7 @@ void RegisterHANEthernetToolHttp(HINSTANCE hInst)
         .style          = CS_HREDRAW | CS_VREDRAW,
         .lpfnWndProc    = EthernetToolHttpWndProc,
         .cbClsExtra     = 0,
-        .cbWndExtra     = sizeof(PETHERNETTOOLHTTPEXTRA),
+        .cbWndExtra     = 0,
         .hInstance      = hInst,
         .hIcon          = LoadIcon(NULL, IDI_APPLICATION),
         .hCursor        = LoadCursor(NULL, IDC_ARROW),
@@ -199,7 +199,7 @@ static LRESULT CALLBACK EthernetToolHttpWndProc(HWND hEthernetToolHttp, UINT mes
     LRESULT lWndProcRet = 0;
 
     // ¶ÁÈ¡ÊôĞÔ
-    PETHERNETTOOLHTTPEXTRA httpInfo = (PETHERNETTOOLHTTPEXTRA)GetWindowLongPtr(hEthernetToolHttp, 0);
+    PETHERNETTOOLHTTPEXTRA httpInfo = (PETHERNETTOOLHTTPEXTRA)GetWindowLongPtr(hEthernetToolHttp, GWLP_USERDATA);
 
     switch (message) {
         case WM_CREATE: {
@@ -247,7 +247,7 @@ static LRESULT CreateCallback(HWND hEthernetToolHttp, LPARAM lParam)
         int nWinX = ETHERNETTOOL_WINDOW_DX;
         int nWinY = ETHERNETTOOL_WINDOW_DY;
 
-        SetWindowLongPtr(hEthernetToolHttp, 0, (LONG_PTR)httpInfo);
+        SetWindowLongPtr(hEthernetToolHttp, GWLP_USERDATA, (LONG_PTR)httpInfo);
 
         *httpInfo = sg_httpDefaultCfg;
         httpInfo->hHeap = hHeap;

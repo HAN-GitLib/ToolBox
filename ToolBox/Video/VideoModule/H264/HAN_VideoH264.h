@@ -610,6 +610,8 @@ typedef struct tagVIDEOH264SLICE {
     };
     struct { // ±‰¡ø
         VIDEOH264SLICETYPE                      type;
+        int32_t                                 TopFieldOrderCnt;
+        int32_t                                 BottomFieldOrderCnt;
         uint8_t                                 MbaffFrameFlag;
         uint32_t                                PicHeightInMbs;
         uint32_t                                PicHeightInSamplesL;

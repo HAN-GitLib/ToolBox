@@ -290,7 +290,7 @@ void RegisterHANPicturePng(HINSTANCE hInst)
         .style          = CS_HREDRAW | CS_VREDRAW,
         .lpfnWndProc    = PicturePngWndProc,
         .cbClsExtra     = 0,
-        .cbWndExtra     = sizeof(PPICTUREPNGWNDEXTRA),
+        .cbWndExtra     = 0,
         .hInstance      = hInst,
         .hIcon          = LoadIcon(NULL, IDI_APPLICATION),
         .hCursor        = LoadCursor(NULL, IDC_ARROW),
@@ -331,7 +331,7 @@ static LRESULT CALLBACK PicturePngWndProc(HWND hPicturePng, UINT message, WPARAM
     LRESULT lWndProcRet = 0;
 
     // 读取属性
-    PPICTUREPNGWNDEXTRA pngInfo = (PPICTUREPNGWNDEXTRA)GetWindowLongPtr(hPicturePng, 0);
+    PPICTUREPNGWNDEXTRA pngInfo = (PPICTUREPNGWNDEXTRA)GetWindowLongPtr(hPicturePng, GWLP_USERDATA);
 
     switch (message) {
         case WM_CREATE: {
@@ -394,7 +394,7 @@ static LRESULT CreateCallback(HWND hPicturePng, LPARAM lParam)
     /* 创建窗口 */
     if (-1 != lWndProcRet)
     {
-        SetWindowLongPtr(hPicturePng, 0, (LONG_PTR)pngInfo);
+        SetWindowLongPtr(hPicturePng, GWLP_USERDATA, (LONG_PTR)pngInfo);
 
         pngInfo->hHeap = hHeap;
         pngInfo->hInst = hInst;
@@ -448,7 +448,7 @@ static LRESULT CreateCallback(HWND hPicturePng, LPARAM lParam)
         if (NULL != pngTempInfo)
         {
             pngInfo = pngTempInfo;
-            SetWindowLongPtr(hPicturePng, 0, (LONG_PTR)pngInfo);
+            SetWindowLongPtr(hPicturePng, GWLP_USERDATA, (LONG_PTR)pngInfo);
         }
         else { lWndProcRet = -1; }
     }
@@ -497,7 +497,7 @@ static void SizeCallback(HWND hPicturePng, PPICTUREPNGWNDEXTRA pngInfo)
     nWinW = GetRectW(&rcClientSize) - (PICTURE_WINDOW_DY * 2);
     nWinH = GetRectH(&rcClientSize) - GetRectH(&rcPictureInfo) - nWinY - PICTURE_WINDOW_DY;
 
-    MoveWindow(pngInfo->hEditTool, nWinX, nWinY, nWinW, nWinH, TRUE);
+    MoveWindow(pngInfo->hEditTool, nWinX, nWinY, nWinW, nWinH, FALSE);
 }
 static LRESULT NotifyCallback(PPICTUREPNGWNDEXTRA pngInfo, NMHDR* pNotify)
 {

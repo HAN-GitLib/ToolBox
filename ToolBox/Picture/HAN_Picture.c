@@ -220,7 +220,7 @@ void RegisterHANPicture(HINSTANCE hInst)
         .style          = CS_HREDRAW | CS_VREDRAW,
         .lpfnWndProc    = PictureWndProc,
         .cbClsExtra     = 0,
-        .cbWndExtra     = sizeof(PPICTUREWNDEXTRA),
+        .cbWndExtra     = 0,
         .hInstance      = hInst,
         .hIcon          = LoadIcon(NULL, IDI_APPLICATION),
         .hCursor        = LoadCursor(NULL, IDC_ARROW),
@@ -234,7 +234,7 @@ void RegisterHANPicture(HINSTANCE hInst)
 
 HACCEL TranslatePictureAccelerator(HWND hPicture)
 {
-    PPICTUREWNDEXTRA pctInfo = (PPICTUREWNDEXTRA)GetWindowLongPtr(hPicture, 0);
+    PPICTUREWNDEXTRA pctInfo = (PPICTUREWNDEXTRA)GetWindowLongPtr(hPicture, GWLP_USERDATA);
 
     return pctInfo->hotKey.hAccel;
 }
@@ -244,7 +244,7 @@ static LRESULT CALLBACK PictureWndProc(HWND hPicture, UINT message, WPARAM wPara
     LRESULT lWndProcRet = 0;
 
     // ¶ÁÈ¡ÊôÐÔ
-    PPICTUREWNDEXTRA pctInfo = (PPICTUREWNDEXTRA)GetWindowLongPtr(hPicture, 0);
+    PPICTUREWNDEXTRA pctInfo = (PPICTUREWNDEXTRA)GetWindowLongPtr(hPicture, GWLP_USERDATA);
 
     switch (message) {
         case WM_CREATE: {
@@ -315,7 +315,7 @@ static LRESULT CreateCallback(HWND hPicture, LPARAM lParam)
 
     if (-1 != lWndProcRet)
     {
-        SetWindowLongPtr(hPicture, 0, (LONG_PTR)pctInfo);
+        SetWindowLongPtr(hPicture, GWLP_USERDATA, (LONG_PTR)pctInfo);
 
         *pctInfo = sg_pctDefaultCfg;
 
@@ -325,7 +325,7 @@ static LRESULT CreateCallback(HWND hPicture, LPARAM lParam)
 
         GetClientRect(hPicture, &rcClientSize);
 
-        pctInfo->hEditToolBackground = CreateSolidBrush(PICTURE_EDIT_TOOL_BACKGROUND_COLOR);
+        pctInfo->hEditToolBackground = CreateSolidBrush(HAN_PICTURE_EDIT_TOOL_BACKGROUND_COLOR);
         RegisterHANPictureEditTool(hInst, pctInfo->hEditToolBackground);
         RegisterHANPictureIcon(hInst);
         for (PICTURETYPE iLoop = 0; iLoop < PICTURE_TYPE_CNT; iLoop++)

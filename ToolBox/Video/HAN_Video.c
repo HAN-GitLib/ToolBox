@@ -108,7 +108,7 @@ void RegisterHANVideo(HINSTANCE hInst)
         .style          = CS_HREDRAW | CS_VREDRAW,
         .lpfnWndProc    = VideoWndProc,
         .cbClsExtra     = 0,
-        .cbWndExtra     = sizeof(PVIDEOWNDEXTRA),
+        .cbWndExtra     = 0,
         .hInstance      = hInst,
         .hIcon          = LoadIcon(NULL, IDI_APPLICATION),
         .hCursor        = LoadCursor(NULL, IDC_ARROW),
@@ -125,7 +125,7 @@ static LRESULT CALLBACK VideoWndProc(HWND hVideo, UINT message, WPARAM wParam, L
     LRESULT lWndProcRet = 0;
 
     // ∂¡»° Ù–‘
-    PVIDEOWNDEXTRA vdInfo = (PVIDEOWNDEXTRA)GetWindowLongPtr(hVideo, 0);
+    PVIDEOWNDEXTRA vdInfo = (PVIDEOWNDEXTRA)GetWindowLongPtr(hVideo, GWLP_USERDATA);
 
     switch (message) {
         case WM_CREATE: {
@@ -169,7 +169,7 @@ static LRESULT CreateCallback(HWND hVideo, LPARAM lParam)
 
     if (-1 != lWndProcRet)
     {
-        SetWindowLongPtr(hVideo, 0, (LONG_PTR)vdInfo);
+        SetWindowLongPtr(hVideo, GWLP_USERDATA, (LONG_PTR)vdInfo);
 
         *vdInfo = sg_vdDefaultCfg;
 

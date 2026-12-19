@@ -116,7 +116,7 @@ void RegisterHANFileConversion(HINSTANCE hInst)
         .style          = CS_HREDRAW | CS_VREDRAW,
         .lpfnWndProc    = FileConversionWndProc,
         .cbClsExtra     = 0,
-        .cbWndExtra     = sizeof(PFILECONVERSIONEXTRA),
+        .cbWndExtra     = 0,
         .hInstance      = hInst,
         .hIcon          = LoadIcon(NULL, IDI_APPLICATION),
         .hCursor        = LoadCursor(NULL, IDC_ARROW),
@@ -158,7 +158,7 @@ void ReadFileConversionIniFile(HANPCSTR pIniPath, void* pParam)
 
 void WriteFileConversionIniFile(HANPCSTR pIniPath, HWND hFileConversion)
 {
-    PFILECONVERSIONEXTRA fcInfo = (PFILECONVERSIONEXTRA)GetWindowLongPtr(hFileConversion, 0);
+    PFILECONVERSIONEXTRA fcInfo = (PFILECONVERSIONEXTRA)GetWindowLongPtr(hFileConversion, GWLP_USERDATA);
     HANCHAR pFcCfg[INI_FILE_CONVERSION_CFG_CNT][INI_FILE_CONVERSION_VALUE_SIZE];
     HANCHAR pText[INI_FILE_CONVERSION_VALUE_SIZE];
     PUSERSETTING pUserSetting = &(fcInfo->pFcConfig.usUserConfig);
@@ -200,7 +200,7 @@ static LRESULT CALLBACK FileConversionWndProc(HWND hFileConversion, UINT message
     LRESULT lWndProcRet = 0;
 
     // ¶ÁÈ¡ÊôÐÔ
-    PFILECONVERSIONEXTRA fcInfo = (PFILECONVERSIONEXTRA)GetWindowLongPtr(hFileConversion, 0);
+    PFILECONVERSIONEXTRA fcInfo = (PFILECONVERSIONEXTRA)GetWindowLongPtr(hFileConversion, GWLP_USERDATA);
 
     switch (message) {
         case WM_CREATE: {
@@ -245,7 +245,7 @@ static LRESULT CreateCallback(HWND hWnd, LPARAM lParam)
         int nWinX;
         int nWinY;
 
-        SetWindowLongPtr(hWnd, 0, (LONG_PTR)fcInfo);
+        SetWindowLongPtr(hWnd, GWLP_USERDATA, (LONG_PTR)fcInfo);
         fcInfo->hHeap = hHeap;
 
         GetClientRect(hWnd, &rcClientSize);

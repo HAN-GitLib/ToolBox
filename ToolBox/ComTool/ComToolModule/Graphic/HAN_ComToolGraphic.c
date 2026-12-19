@@ -24,7 +24,7 @@ void RegisterHANComToolGraphic(HINSTANCE hInst)
         .style          = CS_HREDRAW | CS_VREDRAW,
         .lpfnWndProc    = ComToolGraphicWndProc,
         .cbClsExtra     = 0,
-        .cbWndExtra     = sizeof(PCOMTOOLEXTRA),
+        .cbWndExtra     = 0,
         .hInstance      = hInst,
         .hIcon          = LoadIcon(NULL, IDI_APPLICATION),
         .hCursor        = LoadCursor(NULL, IDC_ARROW),
@@ -65,7 +65,7 @@ static LRESULT CALLBACK ComToolGraphicWndProc(HWND hComToolGraphic, UINT message
     LRESULT lWndProcRet = 0;
 
     // ∂¡»° Ù–‘
-    PCOMTOOLEXTRA ctInfo = (PCOMTOOLEXTRA)GetWindowLongPtr(hComToolGraphic, 0);
+    PCOMTOOLEXTRA ctInfo = (PCOMTOOLEXTRA)GetWindowLongPtr(hComToolGraphic, GWLP_USERDATA);
 
     switch (message) {
         case WM_CREATE: {
@@ -99,7 +99,7 @@ static LRESULT CreateCallback(HWND hComToolGraphic, LPARAM lParam)
     int nWinX = COMTOOL_WINDOW_DX;
     int nWinY = COMTOOL_WINDOW_DY;
 
-    SetWindowLongPtr(hComToolGraphic, 0, (LONG_PTR)ctInfo);
+    SetWindowLongPtr(hComToolGraphic, GWLP_USERDATA, (LONG_PTR)ctInfo);
 
     GetClientRect(hComToolGraphic, &rcClientSize);
 

@@ -126,7 +126,7 @@ void RegisterHANEthernetToolConsole(HINSTANCE hInst)
         .style          = CS_HREDRAW | CS_VREDRAW,
         .lpfnWndProc    = EthernetToolConsoleWndProc,
         .cbClsExtra     = 0,
-        .cbWndExtra     = sizeof(PETHERNETTOOLEXTRA),
+        .cbWndExtra     = 0,
         .hInstance      = hInst,
         .hIcon          = LoadIcon(NULL, IDI_APPLICATION),
         .hCursor        = LoadCursor(NULL, IDC_ARROW),
@@ -163,7 +163,7 @@ void ReadEthernetToolConsoleIniFile(HANPCSTR pIniPath, void* pParam)
 
 void WriteEthernetToolConsoleIniFile(HANPCSTR pIniPath, HWND hEthernetTool)
 {
-    PETHERNETTOOLEXTRA etInfo = (PETHERNETTOOLEXTRA)GetWindowLongPtr(hEthernetTool, 0);
+    PETHERNETTOOLEXTRA etInfo = (PETHERNETTOOLEXTRA)GetWindowLongPtr(hEthernetTool, GWLP_USERDATA);
     HANCHAR pBvCfg[INI_ETHERNET_TOOL_CFG_CNT][INI_ETHERNET_TOOL_VALUE_SIZE];
     INIETHERNETTOOLCFGID iLoop;
     
@@ -191,7 +191,7 @@ static LRESULT CALLBACK EthernetToolConsoleWndProc(HWND hEthernetToolConsole, UI
     LRESULT lWndProcRet = 0;
 
     // ∂¡»° Ù–‘
-    PETHERNETTOOLEXTRA etInfo = (PETHERNETTOOLEXTRA)GetWindowLongPtr(hEthernetToolConsole, 0);
+    PETHERNETTOOLEXTRA etInfo = (PETHERNETTOOLEXTRA)GetWindowLongPtr(hEthernetToolConsole, GWLP_USERDATA);
 
     switch (message) {
         case WM_CREATE: {
@@ -223,12 +223,12 @@ static LRESULT CreateCallback(HWND hEthernetToolConsole, LPARAM lParam)
     INITCOMMONCONTROLSEX icex;
     WSADATA wsaData;
 
-    int nWinX = ETHERNETTOOL_WINDOW_DX;
-    int nWinY = ETHERNETTOOL_WINDOW_DY;
-    int nWinW;
-    int nWinH;
+    HANINT nWinX = ETHERNETTOOL_WINDOW_DX;
+    HANINT nWinY = ETHERNETTOOL_WINDOW_DY;
+    HANINT nWinW;
+    HANINT nWinH;
 
-    SetWindowLongPtr(hEthernetToolConsole, 0, (LONG_PTR)etInfo);
+    SetWindowLongPtr(hEthernetToolConsole, GWLP_USERDATA, (LONG_PTR)etInfo);
 
     GetClientRect(hEthernetToolConsole, &rcClientSize);
     nWinW = GetRectW(&rcClientSize);

@@ -30,6 +30,7 @@ static LRESULT CALLBACK EthernetToolSomeIPWndProc(HWND hEthernetToolSomeIP, UINT
 
 static LRESULT CreateCallback(HWND hEthernetToolSomeIP, LPARAM lParam);
 static void NotifyCallback(PETHERNETTOOLSOMEIPEXTRA siInfo, LPARAM lParam);
+static void DestroyCallback(PETHERNETTOOLSOMEIPEXTRA siInfo);
 
 void RegisterHANEthernetToolSomeIP(HINSTANCE hInst)
 {
@@ -38,7 +39,7 @@ void RegisterHANEthernetToolSomeIP(HINSTANCE hInst)
         .style          = CS_HREDRAW | CS_VREDRAW,
         .lpfnWndProc    = EthernetToolSomeIPWndProc,
         .cbClsExtra     = 0,
-        .cbWndExtra     = sizeof(PETHERNETTOOLSOMEIPEXTRA),
+        .cbWndExtra     = 0,
         .hInstance      = hInst,
         .hIcon          = LoadIcon(NULL, IDI_APPLICATION),
         .hCursor        = LoadCursor(NULL, IDC_ARROW),
@@ -61,7 +62,7 @@ static LRESULT CALLBACK EthernetToolSomeIPWndProc(HWND hEthernetToolSomeIP, UINT
     LRESULT lWndProcRet = 0;
 
     // ¶ÁÈ¡ÊôÐÔ
-    PETHERNETTOOLSOMEIPEXTRA siInfo = (PETHERNETTOOLSOMEIPEXTRA)GetWindowLongPtr(hEthernetToolSomeIP, 0);
+    PETHERNETTOOLSOMEIPEXTRA siInfo = (PETHERNETTOOLSOMEIPEXTRA)GetWindowLongPtr(hEthernetToolSomeIP, GWLP_USERDATA);
 
     switch (message) {
         case WM_CREATE: {
@@ -69,6 +70,10 @@ static LRESULT CALLBACK EthernetToolSomeIPWndProc(HWND hEthernetToolSomeIP, UINT
         } break;
         case WM_NOTIFY: {
             NotifyCallback(siInfo, lParam);
+        } break;
+        case WM_DESTROY: {
+            DestroyCallback(siInfo);
+            lWndProcRet = DefWindowProc(hEthernetToolSomeIP, message, wParam, lParam);
         } break;
 
         default: {
@@ -98,7 +103,7 @@ static LRESULT CreateCallback(HWND hEthernetToolSomeIP, LPARAM lParam)
 
     if (-1 != lWndProcRet)
     {
-        SetWindowLongPtr(hEthernetToolSomeIP, 0, (LONG_PTR)siInfo);
+        SetWindowLongPtr(hEthernetToolSomeIP, GWLP_USERDATA, (LONG_PTR)siInfo);
 
         siInfo->hHeap = hHeap;
 
@@ -152,4 +157,8 @@ static void NotifyCallback(PETHERNETTOOLSOMEIPEXTRA siInfo, LPARAM lParam)
             }
         }
     }
+}
+static void DestroyCallback(PETHERNETTOOLSOMEIPEXTRA siInfo)
+{
+    HANWinHeapFree(siInfo->hHeap, 0, siInfo);
 }

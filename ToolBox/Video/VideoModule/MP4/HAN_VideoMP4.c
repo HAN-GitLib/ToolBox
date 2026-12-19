@@ -420,7 +420,7 @@ void RegisterHANVideoMP4(HINSTANCE hInst)
         .style          = CS_HREDRAW | CS_VREDRAW,
         .lpfnWndProc    = VideoMP4WndProc,
         .cbClsExtra     = 0,
-        .cbWndExtra     = sizeof(PVIDEOMP4WNDEXTRA),
+        .cbWndExtra     = 0,
         .hInstance      = hInst,
         .hIcon          = LoadIcon(NULL, IDI_APPLICATION),
         .hCursor        = LoadCursor(NULL, IDC_ARROW),
@@ -442,7 +442,7 @@ static LRESULT CALLBACK VideoMP4WndProc(HWND hVideoMP4, UINT message, WPARAM wPa
     LRESULT lWndProcRet = 0;
 
     // 读取属性
-    PVIDEOMP4WNDEXTRA mp4Info = (PVIDEOMP4WNDEXTRA)GetWindowLongPtr(hVideoMP4, 0);
+    PVIDEOMP4WNDEXTRA mp4Info = (PVIDEOMP4WNDEXTRA)GetWindowLongPtr(hVideoMP4, GWLP_USERDATA);
 
     switch (message) {
         case WM_CREATE: {
@@ -495,7 +495,7 @@ static LRESULT CreateCallback(HWND hVideoMP4, LPARAM lParam)
     /* 创建窗口 */
     if (-1 != lWndProcRet)
     {
-        SetWindowLongPtr(hVideoMP4, 0, (LONG_PTR)mp4Info);
+        SetWindowLongPtr(hVideoMP4, GWLP_USERDATA, (LONG_PTR)mp4Info);
 
         mp4Info->hHeap = hHeap;
         mp4Info->hInst = hInst;
@@ -579,7 +579,7 @@ static LRESULT CreateCallback(HWND hVideoMP4, LPARAM lParam)
         if (NULL != mp4TempInfo)
         {
             mp4Info = mp4TempInfo;
-            SetWindowLongPtr(hVideoMP4, 0, (LONG_PTR)mp4Info);
+            SetWindowLongPtr(hVideoMP4, GWLP_USERDATA, (LONG_PTR)mp4Info);
         }
         else { lWndProcRet = -1; }
     }

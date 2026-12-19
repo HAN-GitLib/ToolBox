@@ -23,7 +23,7 @@ void RegisterHANPictureJpegPaint(HINSTANCE hInst)
         .style          = CS_HREDRAW | CS_VREDRAW,
         .lpfnWndProc    = PictureJpegPaintWndProc,
         .cbClsExtra     = 0,
-        .cbWndExtra     = sizeof(PPICTUREJPEGPAINTWNDEXTRA),
+        .cbWndExtra     = 0,
         .hInstance      = hInst,
         .hIcon          = LoadIcon(NULL, IDI_APPLICATION),
         .hCursor        = LoadCursor(NULL, IDC_ARROW),
@@ -40,7 +40,7 @@ static LRESULT CALLBACK PictureJpegPaintWndProc(HWND hPictureJpegPaint, UINT mes
     LRESULT lWndProcRet = 0;
 
     // ¶ÁÈ¡ÊôÐÔ
-    PPICTUREJPEGPAINTWNDEXTRA jpegPaintInfo = (PPICTUREJPEGPAINTWNDEXTRA)GetWindowLongPtr(hPictureJpegPaint, 0);
+    PPICTUREJPEGPAINTWNDEXTRA jpegPaintInfo = (PPICTUREJPEGPAINTWNDEXTRA)GetWindowLongPtr(hPictureJpegPaint, GWLP_USERDATA);
 
     switch (message) {
         case WM_CREATE: {
@@ -98,7 +98,7 @@ static LRESULT CreateCallback(HWND hPictureJpegPaint, LPARAM lParam)
 
     if (-1 != lWndProcRet)
     {
-        SetWindowLongPtr(hPictureJpegPaint, 0, (LONG_PTR)jpegPaintInfo);
+        SetWindowLongPtr(hPictureJpegPaint, GWLP_USERDATA, (LONG_PTR)jpegPaintInfo);
 
         jpegPaintInfo->hHeap = hHeap;
         jpegPaintInfo->hInst = hInst;

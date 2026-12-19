@@ -20,7 +20,7 @@ void RegisterEthernetTool(HINSTANCE hInst)
         .style          = CS_HREDRAW | CS_VREDRAW,
         .lpfnWndProc    = EthernetToolWndProc,
         .cbClsExtra     = 0,
-        .cbWndExtra     = sizeof(PETHERNETTOOLEXTRA),
+        .cbWndExtra     = 0,
         .hInstance      = hInst,
         .hIcon          = LoadIcon(NULL, IDI_APPLICATION),
         .hCursor        = LoadCursor(NULL, IDC_ARROW),
@@ -47,7 +47,7 @@ static LRESULT CALLBACK EthernetToolWndProc(HWND hEthernetTool, UINT message, WP
     LRESULT lWndProcRet = 0;
 
     // ¶ÁÈ¡ÊôĞÔ
-    PETHERNETTOOLEXTRA etInfo = (PETHERNETTOOLEXTRA)GetWindowLongPtr(hEthernetTool, 0);
+    PETHERNETTOOLEXTRA etInfo = (PETHERNETTOOLEXTRA)GetWindowLongPtr(hEthernetTool, GWLP_USERDATA);
 
     switch (message) {
         case WM_CREATE: {
@@ -96,7 +96,7 @@ static LRESULT CreateCallback(HWND hEthernetTool, LPARAM lParam)
         int nWinX = ETHERNETTOOL_WINDOW_DX;
         int nWinY = ETHERNETTOOL_WINDOW_DY;
 
-        SetWindowLongPtr(hEthernetTool, 0, (LONG_PTR)etInfo);
+        SetWindowLongPtr(hEthernetTool, GWLP_USERDATA, (LONG_PTR)etInfo);
 
         *etInfo = g_etDefaultCfg;
         etInfo->hHeap = hHeap;

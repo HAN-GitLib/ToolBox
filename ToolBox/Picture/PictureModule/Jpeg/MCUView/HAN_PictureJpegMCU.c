@@ -82,7 +82,7 @@ void RegisterHANPictureJpegMCU(HINSTANCE hInst)
         .style          = CS_HREDRAW | CS_VREDRAW,
         .lpfnWndProc    = PictureJpegMCUWndProc,
         .cbClsExtra     = 0,
-        .cbWndExtra     = sizeof(PPICTUREJPEGMCUWNDEXTRA),
+        .cbWndExtra     = 0,
         .hInstance      = hInst,
         .hIcon          = LoadIcon(NULL, IDI_INFORMATION),
         .hCursor        = LoadCursor(NULL, IDC_ARROW),
@@ -106,7 +106,7 @@ static LRESULT CALLBACK PictureJpegMCUWndProc(HWND hPictureJpegMCU, UINT message
     LRESULT lWndProcRet = 0;
 
     // 读取属性
-    PPICTUREJPEGMCUWNDEXTRA jpegMCUInfo = (PPICTUREJPEGMCUWNDEXTRA)GetWindowLongPtr(hPictureJpegMCU, 0);
+    PPICTUREJPEGMCUWNDEXTRA jpegMCUInfo = (PPICTUREJPEGMCUWNDEXTRA)GetWindowLongPtr(hPictureJpegMCU, GWLP_USERDATA);
 
     switch (message) {
         case WM_CREATE: {
@@ -139,7 +139,7 @@ static LRESULT CALLBACK PictureJpegMCUBlockWndProc(HWND hPictureJpegMCUBlock, UI
     LRESULT lWndProcRet = 0;
 
     // 读取属性
-    PPICTUREJPEGMCUBLOCKWNDEXTRA jpegMCUBlockInfo = (PPICTUREJPEGMCUBLOCKWNDEXTRA)GetWindowLongPtr(hPictureJpegMCUBlock, 0);
+    PPICTUREJPEGMCUBLOCKWNDEXTRA jpegMCUBlockInfo = (PPICTUREJPEGMCUBLOCKWNDEXTRA)GetWindowLongPtr(hPictureJpegMCUBlock, GWLP_USERDATA);
 
     switch (message) {
         case WM_CREATE: {
@@ -188,7 +188,7 @@ static LRESULT CreateMCUCallback(HWND hPictureJpegMCU, LPARAM lParam)
 
     if (-1 != lWndProcRet)
     {
-        SetWindowLongPtr(hPictureJpegMCU, 0, (LONG_PTR)jpegMCUInfo);
+        SetWindowLongPtr(hPictureJpegMCU, GWLP_USERDATA, (LONG_PTR)jpegMCUInfo);
 
         jpegMCUInfo->hHeap = hHeap;
         jpegMCUInfo->hInst = hInst;
@@ -626,7 +626,7 @@ static LRESULT CreateBlockCallback(HWND hPictureJpegMCUBlock, LPARAM lParam)
 
     if (-1 != lWndProcRet)
     {
-        SetWindowLongPtr(hPictureJpegMCUBlock, 0, (LONG_PTR)jpegMCUBlockInfo);
+        SetWindowLongPtr(hPictureJpegMCUBlock, GWLP_USERDATA, (LONG_PTR)jpegMCUBlockInfo);
 
         *jpegMCUBlockInfo = *pCreateParam;
         /* 先创建选项下拉框 */

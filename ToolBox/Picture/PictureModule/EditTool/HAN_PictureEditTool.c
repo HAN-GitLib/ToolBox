@@ -3,6 +3,7 @@
 
 #include "HAN_PictureEditTool.h"
 #include "HAN_PictureEditToolPaint.h"
+#include "HAN_PictureEditToolConsole.h"
 
 typedef struct tagPICTUREPNGWNDEXTRA {
     HANDLE                          hHeap;
@@ -32,7 +33,7 @@ void RegisterHANPictureEditTool(HINSTANCE hInst, HBRUSH hBackground)
         .style          = CS_HREDRAW | CS_VREDRAW,
         .lpfnWndProc    = PictureEditToolWndProc,
         .cbClsExtra     = 0,
-        .cbWndExtra     = sizeof(PPICTUREEDITTOOLWNDEXTRA),
+        .cbWndExtra     = 0,
         .hInstance      = hInst,
         .hIcon          = LoadIcon(NULL, IDI_APPLICATION),
         .hCursor        = LoadCursor(NULL, IDC_ARROW),
@@ -44,13 +45,14 @@ void RegisterHANPictureEditTool(HINSTANCE hInst, HBRUSH hBackground)
     RegisterClassEx(&wcex);
 
     RegisterHANPictureEditToolPaint(hInst, hBackground);
+    RegisterHANPictureEditToolConsole(hInst);
 }
 
 BOOL PictureEditToolSetPaintId(HWND hEditTool, HANSIZE nId, BOOL bRedraw)
 {
     BOOL bRet = (BOOL)SendMessage(hEditTool, PETM_SETPAINTID, (WPARAM)nId, (LPARAM)0);
     
-    if ((TRUE == bRet) && (TRUE == bRedraw)) { RedrawWindow(hEditTool, NULL, NULL, RDW_INVALIDATE | RDW_UPDATENOW); }
+    if ((TRUE == bRet) && (TRUE == bRedraw)) { SendMessage(hEditTool, PETM_REDRAW, 0, 0); }
 
     return bRet;
 }
@@ -70,7 +72,7 @@ static LRESULT CALLBACK PictureEditToolWndProc(HWND hPictureEditTool, UINT messa
     LRESULT lWndProcRet = 0;
 
     // 读取属性
-    PPICTUREEDITTOOLWNDEXTRA etInfo = (PPICTUREEDITTOOLWNDEXTRA)GetWindowLongPtr(hPictureEditTool, 0);
+    PPICTUREEDITTOOLWNDEXTRA etInfo = (PPICTUREEDITTOOLWNDEXTRA)GetWindowLongPtr(hPictureEditTool, GWLP_USERDATA);
 
     switch (message) {
         case WM_CREATE: {
@@ -99,6 +101,15 @@ static LRESULT CALLBACK PictureEditToolWndProc(HWND hPictureEditTool, UINT messa
         } break;
         case PETM_SETPIXELINFO: {
             s_PictureEditToolSetPixelInfo(etInfo, (HANPSTR)lParam);
+        } break;
+        case PETM_REDRAW: {
+            PictureEditToolPaintRedraw(etInfo->hPaint);
+        } break;
+        case PETM_SETALPHA: {
+            PictureEditToolPaintSetAlpha(etInfo->hPaint, (uint32_t)wParam, TRUE);
+        } break;
+        case PETM_SETGRAYSCALE: {
+            PictureEditToolPaintSetGrayscale(etInfo->hPaint, (BOOL)wParam, TRUE);
         } break;
 
         default: {
@@ -133,7 +144,7 @@ static LRESULT CreateCallback(HWND hPictureEditTool, LPARAM lParam)
     /* 创建窗口 */
     if (-1 != lWndProcRet)
     {
-        SetWindowLongPtr(hPictureEditTool, 0, (LONG_PTR)etInfo);
+        SetWindowLongPtr(hPictureEditTool, GWLP_USERDATA, (LONG_PTR)etInfo);
 
         etInfo->hHeap = hHeap;
         etInfo->hInst = hInst;
@@ -155,9 +166,9 @@ static LRESULT CreateCallback(HWND hPictureEditTool, LPARAM lParam)
         );
         nWinX += nWinW + PICTURE_WINDOW_DX;
         nWinY = 0;
-        nWinW = PICTURE_EDIT_TOOL_CONSOLE_WIDTH;
+        nWinW = HAN_PICTURE_EDIT_TOOL_CONSOLE_WIDTH;
         nWinH = GetRectH(&rcPaintSize);
-        etInfo->hConsole = CreateWindow(TEXT("static"), NULL,
+        etInfo->hConsole = CreateWindow(HAN_PICTURE_EDIT_TOOL_CONSOLE_CLASS, NULL,
             WS_CHILD | WS_VISIBLE | WS_BORDER,
             nWinX, nWinY, nWinW, nWinH,
             hPictureEditTool, (HMENU)WID_PICTURE_EDIT_TOOL_CONSOLE, hInst, NULL);
@@ -174,10 +185,9 @@ static void SizeCallback(HWND hPictureEditTool, PPICTUREEDITTOOLWNDEXTRA etInfo)
     GetPaintRect(&rcClientSize, &rcPaintSize);
 
     MoveWindow(etInfo->hPaint, rcPaintSize.left, rcPaintSize.top, GetRectW(&rcPaintSize), GetRectH(&rcPaintSize), TRUE);
-    MoveWindow(etInfo->hConsole, rcPaintSize.right + PICTURE_WINDOW_DX, rcPaintSize.top, PICTURE_EDIT_TOOL_CONSOLE_WIDTH, GetRectH(&rcPaintSize), TRUE);
+    MoveWindow(etInfo->hConsole, rcPaintSize.right + PICTURE_WINDOW_DX, rcPaintSize.top, HAN_PICTURE_EDIT_TOOL_CONSOLE_WIDTH, GetRectH(&rcPaintSize), TRUE);
 
-    RedrawWindow(etInfo->hPaint, NULL, NULL, RDW_INVALIDATE | RDW_UPDATENOW);
-    RedrawWindow(etInfo->hConsole, NULL, NULL, RDW_INVALIDATE | RDW_UPDATENOW);
+    PictureEditToolPaintRedraw(etInfo->hPaint);
 }
 static void DestroyCallback(PPICTUREEDITTOOLWNDEXTRA etInfo)
 {
@@ -185,7 +195,7 @@ static void DestroyCallback(PPICTUREEDITTOOLWNDEXTRA etInfo)
 }
 static void GetPaintRect(const RECT* pPaint, RECT* pPaper)
 {
-    LONG nPaperW = GetRectW(pPaint) - PICTURE_EDIT_TOOL_CONSOLE_WIDTH - PICTURE_WINDOW_DX;
+    LONG nPaperW = GetRectW(pPaint) - HAN_PICTURE_EDIT_TOOL_CONSOLE_WIDTH - PICTURE_WINDOW_DX;
     LONG nPaperH = GetRectH(pPaint);
 
     if (nPaperW < HAN_PICTURE_EDIT_TOOL_PAINT_MIN_W) { nPaperW = HAN_PICTURE_EDIT_TOOL_PAINT_MIN_W; }

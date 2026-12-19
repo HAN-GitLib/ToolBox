@@ -218,7 +218,7 @@ void RegisterHANBinView(HINSTANCE hInst)
         .style          = CS_HREDRAW | CS_VREDRAW,
         .lpfnWndProc    = BinViewWndProc,
         .cbClsExtra     = 0,
-        .cbWndExtra     = sizeof(PBINVIEWWNDEXTRA),
+        .cbWndExtra     = 0,
         .hInstance      = hInst,
         .hIcon          = LoadIcon(NULL, IDI_APPLICATION),
         .hCursor        = LoadCursor(NULL, IDC_ARROW),
@@ -247,7 +247,7 @@ void ReadBinViewIniFile(HANPCSTR pIniPath, void* pParam)
 
 void WriteBinViewIniFile(HANPCSTR pIniPath, HWND hBinView)
 {
-    PBINVIEWWNDEXTRA bvInfo = (PBINVIEWWNDEXTRA)GetWindowLongPtr(hBinView, 0);
+    PBINVIEWWNDEXTRA bvInfo = (PBINVIEWWNDEXTRA)GetWindowLongPtr(hBinView, GWLP_USERDATA);
     HANCHAR pBvCfg[INI_BIN_VIEW_CFG_CNT][INI_BIN_VIEW_VALUE_SIZE];
     INIBINVIEWCFGID iLoop;
     
@@ -378,7 +378,7 @@ static LRESULT CALLBACK BinViewWndProc(HWND hBinView, UINT message, WPARAM wPara
     LRESULT lWndProcRet = 0;
 
     // ¶ÁÈ¡ÊôÐÔ
-    PBINVIEWWNDEXTRA bvInfo = (PBINVIEWWNDEXTRA)GetWindowLongPtr(hBinView, 0);
+    PBINVIEWWNDEXTRA bvInfo = (PBINVIEWWNDEXTRA)GetWindowLongPtr(hBinView, GWLP_USERDATA);
 
     switch (message) {
         case WM_CREATE: {
@@ -425,7 +425,7 @@ static LRESULT CreateCallback(HWND hWnd, LPARAM lParam)
 
         RegisterHANInput(hInst);
 
-        SetWindowLongPtr(hWnd, 0, (LONG_PTR)bvInfo);
+        SetWindowLongPtr(hWnd, GWLP_USERDATA, (LONG_PTR)bvInfo);
         bvInfo->hHeap = hHeap;
 
         GetClientRect(hWnd, &rcClientSize);

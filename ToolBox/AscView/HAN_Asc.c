@@ -50,7 +50,7 @@ void RegisterHANAscView(HINSTANCE hInst)
         .style          = CS_HREDRAW | CS_VREDRAW,
         .lpfnWndProc    = AscViewWndProc,
         .cbClsExtra     = 0,
-        .cbWndExtra     = sizeof(PASCVIEWWNDEXTRA),
+        .cbWndExtra     = 0,
         .hInstance      = hInst,
         .hIcon          = LoadIcon(NULL, IDI_APPLICATION),
         .hCursor        = LoadCursor(NULL, IDC_ARROW),
@@ -211,7 +211,7 @@ static LRESULT CALLBACK AscViewWndProc(HWND hAscView, UINT message, WPARAM wPara
     LRESULT lWndProcRet = 0;
 
     // ¶ÁÈ¡ÊôÐÔ
-    PASCVIEWWNDEXTRA avInfo = (PASCVIEWWNDEXTRA)GetWindowLongPtr(hAscView, 0);
+    PASCVIEWWNDEXTRA avInfo = (PASCVIEWWNDEXTRA)GetWindowLongPtr(hAscView, GWLP_USERDATA);
 
     switch (message) {
         case WM_CREATE: {
@@ -294,7 +294,7 @@ static LRESULT CreateCallback(HWND hWnd, LPARAM lParam)
         int nWinX;
         int nWinY;
 
-        SetWindowLongPtr(hWnd, 0, (LONG_PTR)avInfo);
+        SetWindowLongPtr(hWnd, GWLP_USERDATA, (LONG_PTR)avInfo);
         avInfo->hHeap = hHeap;
 
         GetClientRect(hWnd, &rcClientSize);
