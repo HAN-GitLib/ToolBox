@@ -33,13 +33,14 @@ extern "C" {
 
 #define HAN_PICTURE_EDIT_TOOL_CONSOLE_BK_BRUSH          WHITE_BRUSH
 
-#define HAN_PICTURE_EDIT_TOOL_CONSOLE_SETTING_TEXT_H    16
+#define HAN_PICTURE_EDIT_TOOL_CONSOLE_SETTING_TEXT_H    18
+#define HAN_PICTURE_EDIT_TOOL_CONSOLE_KEY_W             90
 #define HAN_PICTURE_EDIT_TOOL_CONSOLE_BAR_H             20
+#define HAN_PICTURE_EDIT_TOOL_CONSOLE_VALUE_W           50
+#define HAN_PICTURE_EDIT_TOOL_CONSOLE_BUTTON_W          50
 
-#define HAN_PICTURE_EDIT_TOOL_CONSOLE_ALPHA_KEY_W       80
-#define HAN_PICTURE_EDIT_TOOL_CONSOLE_ALPHA_VALUE_W     50
-
-#define HAN_PICTURE_EDIT_TOOL_CONSOLE_GRAYSCALE_W       50
+#define HAN_PICTURE_EDIT_TOOL_GAMA_VALUE_MIN            ((HANDOUBLE)0.01)
+#define HAN_PICTURE_EDIT_TOOL_GAMA_VALUE_MAX            ((HANDOUBLE)9.99)
 
 typedef enum {
     PETM_NOTUSED = PCTM_MODELBASE,      // 不使用的消息值，自定义消息请在下方添加
@@ -49,6 +50,8 @@ typedef enum {
     PETM_REDRAW,                        // 重绘图片（WPARAM：未使用，LPARAM：未使用，return：未使用）
     PETM_SETALPHA,                      // 设置不透明度（WPARAM：不透明度，0 完全透明，100 完全不透明，LPARAM：未使用，return：未使用）
     PETM_SETGRAYSCALE,                  // 设置灰度（WPARAM：TRUE 切换至灰度图，FALSE 切换至原图，LPARAM：未使用，return：未使用）
+    PETM_SETGAMA,                       // 设置gama校正（WPARAM：未使用，LPARAM：HANDOUBLE* 类型的 gama 值的指针，return：未使用）
+    PETM_SETINVERT,                     // 设置反相（WPARAM：TRUE 切换至灰度图，FALSE 切换至原图，LPARAM：未使用，return：未使用）
 } PICTUREEDITTOOLMESSAGE;
 
 typedef enum {

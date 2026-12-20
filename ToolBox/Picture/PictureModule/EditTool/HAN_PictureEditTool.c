@@ -111,6 +111,12 @@ static LRESULT CALLBACK PictureEditToolWndProc(HWND hPictureEditTool, UINT messa
         case PETM_SETGRAYSCALE: {
             PictureEditToolPaintSetGrayscale(etInfo->hPaint, (BOOL)wParam, TRUE);
         } break;
+        case PETM_SETGAMA: {
+            PictureEditToolPaintSetGama(etInfo->hPaint, (HANDOUBLE*)lParam, TRUE);
+        } break;
+        case PETM_SETINVERT: {
+            PictureEditToolPaintSetInvert(etInfo->hPaint, (BOOL)wParam, TRUE);
+        } break;
 
         default: {
             lWndProcRet = DefWindowProc(hPictureEditTool, message, wParam, lParam);

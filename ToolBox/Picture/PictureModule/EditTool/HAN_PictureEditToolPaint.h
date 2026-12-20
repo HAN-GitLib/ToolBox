@@ -20,6 +20,8 @@ HANSIZE PictureEditToolPaintGetPaintId(HWND hEditToolPaint);
 void PictureEditToolPaintRedraw(HWND hEditToolPaint);
 void PictureEditToolPaintSetAlpha(HWND hEditToolPaint, uint32_t nAlpha, BOOL bRedraw);
 void PictureEditToolPaintSetGrayscale(HWND hEditToolPaint, BOOL bGrayscale, BOOL bRedraw);
+void PictureEditToolPaintSetGama(HWND hEditToolPaint, HANDOUBLE* pGama, BOOL bRedraw);
+void PictureEditToolPaintSetInvert(HWND hEditToolPaint, BOOL bInvert, BOOL bRedraw);
 
 #ifdef __cplusplus
 }
